@@ -3433,5 +3433,13 @@
   "studio.launcher.output_language_source": "Suivre la source",
   "studio.launcher.output_language_platform_zh": "Chinois (plateforme)",
   "studio.launcher.output_language_mixed": "Source / Chinois",
-  "studio.workbench.silence_trim_stale": "Les scènes ont été modifiées pendant la suppression des silences — vos dernières modifications ont été conservées. Relancez si besoin."
+  "studio.workbench.silence_trim_stale": "Les scènes ont été modifiées pendant la suppression des silences — vos dernières modifications ont été conservées. Relancez si besoin.",
+  "视频类型": "Type de vidéo",
+  "选择最接近的类型，帮助分析器采用合适的信号权重。": "Choisissez le type le plus proche pour aider l’analyseur à appliquer les bons poids de signaux.",
+  "通用视频": "Vidéo générale",
+  "体育 / 足球": "Sport / football",
+  "播客": "Podcast",
+  "访谈": "Interview",
+  "旅行 / Vlog": "Voyage / vlog",
+  "教育 / 教程": "Éducation / tutoriel"
 }
