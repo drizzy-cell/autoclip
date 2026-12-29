@@ -60,7 +60,7 @@ def test_visual_refinement_uses_valid_source_timestamps(root,monkeypatch):
     monkeypatch.setattr(intelligence,'vision_call',lambda _, **_kwargs: next(responses))
     stages=[]
     events, coverage=intelligence.analyze(Path('unused'),Preferences(goal='highlight'),stages.append)
-    assert stages==['扫描画面，寻找候选高光','复核首选高光的起止边界']
+    assert stages==['扫描画面，寻找候选高光','结合声音、画面运动与场景变化排序','复核首选高光的起止边界']
     assert events[0].id=='e1' and events[0].start==6
     assert min(calls[1])==3 and max(calls[1])==22
     assert coverage['sample_interval']==2
