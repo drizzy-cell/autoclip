@@ -157,9 +157,11 @@ def _valid_media_grant(scope: Scope, path: str, secret: str) -> bool:
     try:
         values = parse_qs(qs.decode("latin-1"), keep_blank_values=False).get("media_grant")
         token = (values[0] or "").strip() if values else ""
-        encoded, supplied_sig = token.split(".", 1)
-        raw = base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4))
-        expiry_text, granted_path = raw.decode("utf-8").split("\\n", 1)
+        encoded, supplied_sig = token.split(".")
+        raw = base64.b64decode(
+            encoded + "=" * (-len(encoded) % 4), altchars=b"-_", validate=True
+        )
+        expiry_text, granted_path = raw.decode("utf-8").split("\n", 1)
         expiry = int(expiry_text)
     except (ValueError, UnicodeError, TypeError):
         return False
@@ -168,7 +170,11 @@ def _valid_media_grant(scope: Scope, path: str, secret: str) -> bool:
         return False
     expected = hmac.new(secret.encode("utf-8"), raw, hashlib.sha256).digest()
     try:
-        supplied = base64.urlsafe_b64decode(supplied_sig + "=" * (-len(supplied_sig) % 4))
+        supplied = base64.b64decode(
+            supplied_sig + "=" * (-len(supplied_sig) % 4),
+            altchars=b"-_",
+            validate=True,
+        )
     except (ValueError, TypeError):
         return False
     return hmac.compare_digest(expected, supplied)
@@ -180,7 +186,7 @@ def create_media_grant(path: str, secret: str, *, ttl_seconds: int = 120) -> str
         raise ValueError("media grant path must be an exact API path")
     if not 1 <= int(ttl_seconds) <= 300:
         raise ValueError("media grant lifetime must be between 1 and 300 seconds")
-    raw = f"{int(time.time()) + int(ttl_seconds)}\\n{path}".encode("utf-8")
+    raw = f"{int(time.time()) + int(ttl_seconds)}\n{path}".encode("utf-8")
     encoded = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
     signature = hmac.new(secret.encode("utf-8"), raw, hashlib.sha256).digest()
     sig = base64.urlsafe_b64encode(signature).decode("ascii").rstrip("=")
