@@ -120,7 +120,7 @@ def status(item_id: str, upload_id: str) -> dict:
             "upload_id": upload_id, "chunk_size": CHUNK_SIZE,
             "size": state["size"], "received_chunks": received,
             "chunk_count": (state["size"] + CHUNK_SIZE - 1) // CHUNK_SIZE,
-            "expires_at": state["expires_at"],
+            "expires_at": state["expires_at"], "completed": bool(state.get("completed", False)),
         }
 
 
@@ -166,6 +166,11 @@ def put_chunk(item_id: str, upload_id: str, *, start: int, end: int, total: int,
 def finalize(item_id: str, upload_id: str) -> dict:
     with _locked(item_id, upload_id) as (session_dir, metadata):
         state = _load(metadata)
+        if state.get("completed"):
+            current = import_queue.get_item(item_id)
+            if current["batch_id"] != state["batch_id"]:
+                raise import_queue.QueueConflict("queue item belongs to a different batch")
+            return {"item": import_queue.public_item(current)}
         size = state["size"]
         count = (size + CHUNK_SIZE - 1) // CHUNK_SIZE
         if sorted(int(index) for index in state["chunks"]) != list(range(count)):
@@ -206,6 +211,10 @@ def finalize(item_id: str, upload_id: str) -> dict:
                 )
         finally:
             temporary.unlink(missing_ok=True)
-        import_queue.shutil.rmtree(session_dir, ignore_errors=True)
-        metadata.unlink(missing_ok=True)
+        state["completed"] = True
+        state["finalized_at"] = time.time()
+        state["final_sha256"] = digest.hexdigest()
+        _write_json(metadata, state)
+        for part in session_dir.glob("*.part"):
+            part.unlink(missing_ok=True)
         return {"item": import_queue.public_item(item)}
