@@ -137,7 +137,12 @@ def rank_candidates(video: Path, events: list, audit: list[dict], category: str)
             row["multimodal_score"] = score
         except (OSError, subprocess.SubprocessError, ValueError):
             # Local evidence is advisory; never make a valid visual analysis fail.
-            ranked.append((score_evidence({"semantic": (row.get("watch_score") or 0) / 100}, category), event))
+            # Keep the fallback score in the audit record just like the normal path.
+            score = score_evidence(
+                {"semantic": (row.get("watch_score") or 0) / 100}, category
+            )
+            ranked.append((score, event))
             row["local_evidence"] = {"available": False}
+            row["multimodal_score"] = score
     ranked.sort(key=lambda item: item[0], reverse=True)
     return [event for _, event in ranked], audit
