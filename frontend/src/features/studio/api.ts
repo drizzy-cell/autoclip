@@ -348,7 +348,7 @@ signal); every HTTP answer (even a 500) is seen. */
     const target = new URL(rawUrl, window.location.origin)
     const response = await api.post<{ url: string; expires_in: number }>('/studio/media-access-grants', {
       path: target.pathname,
-      ttl_seconds: 120,
+      ttl_seconds: 300,
     })
     const granted = new URL(response.url, target.origin)
     // Preserve harmless route parameters such as the download disposition flag.
