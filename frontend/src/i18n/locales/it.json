@@ -353,7 +353,7 @@
   "投稿失败": "Pubblicazione non riuscita",
   "关闭": "Chiudi",
   "动画": "Animazione",
-  "游戏": "Gaming",
+  "游戏": "Videogiochi",
   "鬼畜": "Remix",
   "音乐": "Musica",
   "舞蹈": "Danza",
@@ -3433,5 +3433,13 @@
   "studio.launcher.output_language_source": "Segui originale",
   "studio.launcher.output_language_platform_zh": "Cinese (piattaforma)",
   "studio.launcher.output_language_mixed": "Originale / Cinese",
-  "studio.workbench.silence_trim_stale": "Le scene sono cambiate durante il taglio dei silenzi — le tue ultime modifiche sono state mantenute. Riesegui se necessario."
+  "studio.workbench.silence_trim_stale": "Le scene sono cambiate durante il taglio dei silenzi — le tue ultime modifiche sono state mantenute. Riesegui se necessario.",
+  "视频类型": "Tipo di video",
+  "选择最接近的类型，帮助分析器采用合适的信号权重。": "Scegli il tipo più adatto per consentire all’analizzatore di usare pesi dei segnali appropriati.",
+  "通用视频": "Video generico",
+  "体育 / 足球": "Sport / calcio",
+  "播客": "Podcast",
+  "访谈": "Intervista",
+  "旅行 / Vlog": "Viaggi / vlog",
+  "教育 / 教程": "Istruzione / tutorial"
 }
