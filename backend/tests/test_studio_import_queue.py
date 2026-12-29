@@ -1023,6 +1023,11 @@ def test_resumable_upload_accepts_retried_chunks_and_commits_complete_source(
     item = import_queue.get_item("item-one")
     assert item["status"] == "ready"
     assert (import_queue.item_directory("item-one") / item["source_rel"]).read_bytes() == payload
+    repeated = desktop_client.post(
+        f"/studio/import-queue/items/item-one/uploads/{'a' * 32}/finalize"
+    )
+    assert repeated.status_code == 200, repeated.text
+    assert repeated.json()["item"]["status"] == "ready"
 
 
 def test_resumable_upload_rejects_conflicting_duplicate_chunk(desktop_client, monkeypatch):
