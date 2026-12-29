@@ -311,6 +311,8 @@ def test_import_persists_platform_and_branding_contract_without_auto_start(clien
         'retry_count': 0,
         'degrade_count': 0,
         'repeat_failure': {'count': 0, 'same_code': False},
+        'media_category': 'general',
+        'media_category_weights': {'audio_energy': 0.15, 'motion': 0.2, 'scene_change': 0.15, 'semantic': 0.3, 'speech': 0.2},
     }
     assert state['output_variants'] == []
     assert ImportOptions(platforms=['tiktok', 'reels', 'tiktok']).platforms == ['tiktok', 'instagram_reels']
@@ -322,7 +324,7 @@ def test_ai_plan_samples_real_source_and_explicit_preferences_win(source,monkeyp
     monkeypatch.setattr(intelligence,'vision_call',lambda content, **kw: inputs.append(content) or recommendation())
     plan=planning.recommend(source,ImportOptions(language='ja',aspect='portrait',duration=60,instruction='保留完整挑战'))
     assert plan['source_duration']>0
-    assert plan['mode']=='ai' and plan['preferences']=={'goal':'highlight','language':'ja','aspect':'portrait','duration':60}
+    assert plan['mode']=='ai' and plan['preferences']=={'goal':'highlight','language':'ja','aspect':'portrait','duration':60,'media_category':'general'}
     assert sum(x['type']=='image_url' for x in inputs[0])==4
     assert all(x['image_url']['url'].startswith('data:image/jpeg;base64,') for x in inputs[0] if x['type']=='image_url')
     assert '保留完整挑战' in inputs[0][0]['text']
