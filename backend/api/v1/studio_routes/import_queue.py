@@ -45,7 +45,6 @@ class DurableQueueBatchInput(BaseModel):
 
 class ResumableUploadInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    batch_id: str = Field(min_length=1, max_length=128)
     size: int = Field(gt=0, le=50 * 1024**3)
     extension: str = Field(min_length=2, max_length=10)
     upload_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
@@ -200,10 +199,11 @@ async def upload_import_queue_source(
 
 @router.post("/import-queue/items/{item_id}/uploads")
 def create_resumable_import_upload(item_id: str, body: ResumableUploadInput):
+    item = _queue_call(import_queue.get_item, item_id)
     return _queue_call(
         resumable_import_uploads.create,
         item_id,
-        batch_id=body.batch_id,
+        batch_id=item["batch_id"],
         size=body.size,
         extension=body.extension.lower(),
         upload_id=body.upload_id,
