@@ -81,22 +81,60 @@ export const studioApi = {
     items: DurableQueueItemInput[]
     start_immediately: boolean
   }): Promise<DurableQueueBatch> => api.post('/studio/import-queue/batches', body, { timeout: 0 }),
-  uploadImportQueueSource: (
+  uploadImportQueueSource: async (
     itemId: string,
     video: File,
     subtitle: File | null,
     onProgress?: (ratio: number) => void,
   ): Promise<{ item: DurableQueueItem }> => {
-    const body = new FormData()
-    body.append('video', video)
-    if (subtitle) body.append('subtitle', subtitle)
-    return api.put(`/studio/import-queue/items/${encodeURIComponent(itemId)}/source`, body, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-      timeout: 0,
-      onUploadProgress: event => {
-        if (onProgress && event.total) onProgress(Math.max(0, Math.min(1, event.loaded / event.total)))
-      },
-    })
+    if (!globalThis.crypto?.subtle || typeof localStorage === 'undefined') {
+      throw new Error('Secure resumable upload storage is unavailable in this browser')
+    }
+    const key = `autoclip:resumable-upload:${itemId}`
+    const fingerprint = JSON.stringify({ name: video.name, size: video.size, lastModified: video.lastModified })
+    let uploadId = ''
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) || 'null') as { fingerprint?: string; uploadId?: string } | null
+      if (saved?.fingerprint === fingerprint && /^[a-f0-9]{32}$/.test(saved.uploadId || '')) uploadId = saved.uploadId!
+    } catch { /* Ignore stale or malformed local session hints. */ }
+    const created = await api.post<{
+      upload_id: string; chunk_size: number; received_chunks: number[]; chunk_count: number
+    }>(`/studio/import-queue/items/${encodeURIComponent(itemId)}/uploads`, {
+      batch_id: (await api.get<{ batches: Array<{ items: Array<{ id: string; batch_id?: string }> }> }>('/studio/import-queue'))
+        .batches.flatMap(batch => batch.items).find(item => item.id === itemId)?.batch_id,
+      size: video.size,
+      extension: (video.name.match(/\\.[^.]+$/)?.[0] || '').toLowerCase(),
+      ...(uploadId ? { upload_id: uploadId } : {}),
+    }, { timeout: 0 })
+    uploadId = created.upload_id
+    localStorage.setItem(key, JSON.stringify({ fingerprint, uploadId }))
+    const sessionPath = `/studio/import-queue/items/${encodeURIComponent(itemId)}/uploads/${uploadId}`
+    const session = await api.get<{ chunk_size: number; received_chunks: number[]; chunk_count: number }>(sessionPath)
+    const chunkSize = session.chunk_size
+    if (!Number.isSafeInteger(chunkSize) || chunkSize <= 0) throw new Error('Server returned an invalid upload chunk size')
+    const received = new Set(session.received_chunks)
+    const totalChunks = Math.ceil(video.size / chunkSize)
+    for (let index = 0; index < totalChunks; index++) {
+      if (received.has(index)) {
+        onProgress?.(Math.min(1, (index + 1) / totalChunks))
+        continue
+      }
+      const start = index * chunkSize
+      const blob = video.slice(start, Math.min(video.size, start + chunkSize))
+      const bytes = await blob.arrayBuffer()
+      const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes)
+      const sha256 = Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, '0')).join('')
+      const end = start + blob.size - 1
+      await api.put(`${sessionPath}/chunks`, blob, {
+        headers: { 'Content-Type': 'application/octet-stream', 'Content-Range': `bytes ${start}-${end}/${video.size}`, 'X-Chunk-SHA256': sha256 },
+        timeout: 0,
+      })
+      onProgress?.(Math.min(1, (index + 1) / totalChunks))
+    }
+    const result = await api.post<{ item: DurableQueueItem }>(`${sessionPath}/finalize`, undefined, { timeout: 0 })
+    localStorage.removeItem(key)
+    if (subtitle) await studioApi.uploadImportQueueSubtitle(itemId, subtitle)
+    return result
   },
   uploadImportQueueSubtitle: (itemId: string, subtitle: File): Promise<{ item: DurableQueueItem }> => {
     const body = new FormData()
