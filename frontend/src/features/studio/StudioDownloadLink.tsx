@@ -25,14 +25,14 @@ export default function StudioDownloadLink({ projectId, jobId, draftId, classNam
       markOutputTaken(projectId)
       studioDownloadRequested(projectId, jobId, variant)
       onSaved?.()
-      if (!event) {
-        const a = document.createElement('a')
-        a.href = studioApi.video(projectId, jobId, true)
-        a.download = ''
-        document.body.appendChild(a)
-        a.click()
-        a.remove()
-      }
+      event?.preventDefault()
+      const url = await studioApi.mediaAccessUrl(studioApi.video(projectId, jobId, true))
+      const a = document.createElement('a')
+      a.href = url
+      a.download = ''
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
       return
     }
     event?.preventDefault()
@@ -64,7 +64,7 @@ export default function StudioDownloadLink({ projectId, jobId, draftId, classNam
     if (!isDesktopDownload()) {
       markOutputTaken(projectId)
       const a = document.createElement('a')
-      a.href = browserUrl
+      a.href = await studioApi.mediaAccessUrl(browserUrl)
       a.download = ''
       document.body.appendChild(a)
       a.click()
