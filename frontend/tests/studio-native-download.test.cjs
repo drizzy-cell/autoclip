@@ -61,7 +61,7 @@ test('browser link keeps its download navigation; desktop blocks duplicate click
  const web=link({desktop:false});let prevented=0;const event={preventDefault:()=>prevented++}
  await web.props.onClick(event);assert.equal(prevented,1);assert.equal(web.props.href,'/immutable.mp4?download=true');assert.equal(web.props.download,true);assert.deepEqual(web.calls,['intent',['grant','/immutable.mp4?download=true'],'click'])
  let finish;let saves=0;const app=link({save:()=>{saves++;return new Promise(resolve=>finish=resolve)}})
- const pending=app.props.onClick(event);await app.props.onClick(event);assert.equal(saves,1);assert.equal(prevented,2);assert.deepEqual(app.calls,['intent'])
+ const pending=app.props.onClick(event);await app.props.onClick(event);assert.equal(saves,1);assert.equal(prevented,3);assert.deepEqual(app.calls,['intent'])
  finish();await pending;assert.deepEqual(app.calls,['intent','success'])
 })
 test('native failure leaves the link retryable without reporting success',async()=>{
