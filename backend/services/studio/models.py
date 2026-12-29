@@ -582,6 +582,7 @@ class SourceWindow(BaseModel):
 class ImportOptions(BaseModel):
     model_config = ConfigDict(extra='forbid')
     goal: Literal['auto', 'content', 'highlight', 'promo'] = 'auto'
+    media_category: Literal['general', 'podcast', 'interview', 'gaming', 'sports', 'music', 'travel', 'education'] = 'general'
     replay_source: Literal['obs', 'twitch_archive', 'youtube_file', 'twitch_file', 'kick_file', 'discord_file', 'other_file'] | None = None
     language: Language = 'source'
     subtitle_mode: SubtitleMode = Field(default='single', exclude_if=lambda value: value == 'single')
