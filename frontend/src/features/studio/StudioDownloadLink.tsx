@@ -35,7 +35,7 @@ export default function StudioDownloadLink({ projectId, jobId, draftId, classNam
         a.click()
         a.remove()
       } catch {
-        acToast.error(t('下载失败，请刷新页面后重试'))
+        acToast.error(t('下载失败，请稍后重试'))
       }
       return
     }
