@@ -22,18 +22,14 @@ export default function StudioDownloadLink({ projectId, jobId, draftId, classNam
   const triggerPackagedDownload = async (event?: React.MouseEvent) => {
     setMenuOpen(false)
     if (!isDesktopDownload()) {
-      markOutputTaken(projectId)
-      studioDownloadRequested(projectId, jobId, variant)
-      onSaved?.()
       event?.preventDefault()
+      studioDownloadRequested(projectId, jobId, variant)
       try {
-        const url = await studioApi.mediaAccessUrl(studioApi.video(projectId, jobId, true))
-        const a = document.createElement('a')
-        a.href = url
-        a.download = ''
-        document.body.appendChild(a)
-        a.click()
-        a.remove()
+        // Open synchronously from the click handler so Safari does not treat
+        // the post-grant download navigation as an unsolicited popup.
+        await studioApi.downloadMedia(studioApi.video(projectId, jobId, true))
+        markOutputTaken(projectId)
+        onSaved?.()
       } catch {
         acToast.error(t('下载失败，请稍后重试'))
       }
@@ -66,14 +62,9 @@ export default function StudioDownloadLink({ projectId, jobId, draftId, classNam
   const triggerDirectDownload = async (apiPath: string, browserUrl: string) => {
     setMenuOpen(false)
     if (!isDesktopDownload()) {
-      markOutputTaken(projectId)
-      const a = document.createElement('a')
       try {
-        a.href = await studioApi.mediaAccessUrl(browserUrl)
-        a.download = ''
-        document.body.appendChild(a)
-        a.click()
-        a.remove()
+        await studioApi.downloadMedia(browserUrl)
+        markOutputTaken(projectId)
         onSaved?.()
       } catch {
         acToast.error(t('下载失败，请稍后重试'))
