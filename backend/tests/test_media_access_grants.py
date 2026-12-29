@@ -65,3 +65,41 @@ def test_media_grant_lifetime_and_path_are_bounded():
         api_auth.create_media_grant(path, secret, ttl_seconds=301)
     with pytest.raises(ValueError):
         api_auth.create_media_grant("https://example.com/video.mp4", secret)
+
+
+
+def test_subtitle_download_route_is_allowlisted(monkeypatch):
+    from backend.api.v1.studio_routes.workspace import (
+        MediaAccessGrantRequest,
+        create_media_access_grant,
+    )
+
+    monkeypatch.setenv("AUTOCLIP_API_TOKEN", "test-secret-with-enough-entropy")
+    path = (
+        "/api/v1/studio/12345678-1234-1234-1234-123456789abc/"
+        "drafts/draft_123/subtitles.srt"
+    )
+    response = create_media_access_grant(
+        MediaAccessGrantRequest(path=path, ttl_seconds=60)
+    )
+
+    assert response["expires_in"] == 60
+    assert response["url"].startswith(path + "?media_grant=")
+
+
+def test_media_grant_route_rejects_unlisted_resource(monkeypatch):
+    import pytest
+    from fastapi import HTTPException
+    from backend.api.v1.studio_routes.workspace import (
+        MediaAccessGrantRequest,
+        create_media_access_grant,
+    )
+
+    monkeypatch.setenv("AUTOCLIP_API_TOKEN", "test-secret-with-enough-entropy")
+    with pytest.raises(HTTPException) as exc:
+        create_media_access_grant(
+            MediaAccessGrantRequest(
+                path="/api/v1/studio/12345678-1234-1234-1234-123456789abc/admin"
+            )
+        )
+    assert exc.value.status_code == 422
