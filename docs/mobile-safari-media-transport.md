@@ -39,3 +39,16 @@ Do not use a general query-token bypass. Do not broaden the existing template-pr
 - Test iOS Safari interrupted uploads, backgrounding, range seeks, expired/revoked grants, and large MOV files.
 - Test desktop regression and all existing quality-gate groups.
 - No deployment, hosted storage, paid API, or merge to main is part of this change.
+
+## Implementation progress
+
+The first backend resumable-upload slice is now present on the feature branch:
+
+- `backend/services/studio/resumable_import_uploads.py` stores per-item upload sessions and fixed-size chunks beneath the managed queue item directory.
+- Session creation binds the upload to the existing queue item and batch, checks the declared extension/size, and preserves the 2 GiB disk reserve.
+- Chunk writes validate Content-Range and SHA-256, use atomic file replacement, and make an identical retry idempotent while rejecting a conflicting duplicate range.
+- Finalization requires every chunk, rechecks each stored chunk's size and digest, assembles and hashes the complete file, then hands it to the existing `commit_source` path exactly once.
+- Routes are exposed under `/import-queue/items/{item_id}/uploads`; the existing multipart source endpoint remains available as fallback.
+- Regression tests cover successful assembly, duplicate retries, and conflicting duplicate chunks.
+
+This is backend protocol groundwork, not yet an end-to-end Safari feature. The frontend still needs to call these endpoints, persist session/file identity in IndexedDB, reconcile server status after reconnect, and display resumable progress. Automated tests have been added but have not been run in this environment; the latest GitHub Actions lookup returned no workflow runs. Secure native media playback/download grants and iOS export handling also remain outstanding.
