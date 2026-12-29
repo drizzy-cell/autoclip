@@ -59,6 +59,7 @@ SubtitleMode = Literal['single', 'bilingual']
 
 class Preferences(BaseModel):
     model_config = ConfigDict(extra='forbid')
+    media_category: Literal['general', 'podcast', 'interview', 'gaming', 'sports', 'music', 'travel', 'education'] = 'general'
     goal: Goal = 'content'
     language: Language = 'source'
     subtitle_mode: SubtitleMode = Field(default='single', exclude_if=lambda value: value == 'single')
