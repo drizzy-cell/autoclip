@@ -12,6 +12,7 @@ import subprocess
 from pathlib import Path
 
 from backend.services.studio.media_categories import Evidence, score_evidence
+from backend.utils.ffmpeg_utils import get_ffmpeg_path
 
 
 def _run(command: list[str], timeout: float) -> bytes:
@@ -22,7 +23,7 @@ def _run(command: list[str], timeout: float) -> bytes:
 def _audio_energy(video: Path, start: float, end: float) -> float:
     span = max(0.1, end - start)
     raw = _run([
-        "ffmpeg", "-v", "error", "-ss", str(start), "-i", str(video),
+        get_ffmpeg_path(), "-v", "error", "-ss", str(start), "-i", str(video),
         "-t", str(span), "-vn", "-ac", "1", "-ar", "8000",
         "-f", "s16le", "pipe:1",
     ], timeout=min(45, max(10, span * 1.5)))
