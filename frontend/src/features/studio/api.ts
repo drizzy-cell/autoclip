@@ -112,20 +112,25 @@ export const studioApi = {
       ...(uploadId ? { upload_id: uploadId } : {}),
     }, { timeout: 0 })
     uploadId = created.upload_id
-    localStorage.setItem(key, JSON.stringify({ fingerprint, uploadId }))
+    // Safari private browsing or storage restrictions must not turn a valid upload
+    // into a hard failure. Without persistence this transfer still works, but cannot
+    // resume after the tab is closed.
+    try { localStorage.setItem(key, JSON.stringify({ fingerprint, uploadId })) } catch { /* Best-effort resume hint. */ }
     const sessionPath = `/studio/import-queue/items/${encodeURIComponent(itemId)}/uploads/${uploadId}`
     const session = await api.get<{ chunk_size: number; received_chunks: number[]; chunk_count: number }>(sessionPath)
     const chunkSize = session.chunk_size
     if (!Number.isSafeInteger(chunkSize) || chunkSize <= 0) throw new Error('Server returned an invalid upload chunk size')
     const received = new Set(session.received_chunks)
     const totalChunks = Math.ceil(video.size / chunkSize)
+    let completedBytes = 0
     for (let index = 0; index < totalChunks; index++) {
-      if (received.has(index)) {
-        onProgress?.(Math.min(1, (index + 1) / totalChunks))
-        continue
-      }
       const start = index * chunkSize
       const blob = video.slice(start, Math.min(video.size, start + chunkSize))
+      if (received.has(index)) {
+        completedBytes += blob.size
+        onProgress?.(Math.min(1, completedBytes / video.size))
+        continue
+      }
       const bytes = await blob.arrayBuffer()
       const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes)
       const sha256 = Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, '0')).join('')
@@ -134,11 +139,16 @@ export const studioApi = {
         headers: { 'Content-Type': 'application/octet-stream', 'Content-Range': `bytes ${start}-${end}/${video.size}`, 'X-Chunk-SHA256': sha256 },
         timeout: 0,
       })
-      onProgress?.(Math.min(1, (index + 1) / totalChunks))
+      completedBytes += blob.size
+      onProgress?.(Math.min(1, completedBytes / video.size))
     }
     const result = await api.post<{ item: DurableQueueItem }>(`${sessionPath}/finalize`, undefined, { timeout: 0 })
-    localStorage.removeItem(key)
+    // Keep the completed source receipt until subtitle upload succeeds. If the
+    // subtitle request fails, selecting the same source again safely retries
+    // finalize (idempotent) and then retries the subtitle instead of creating
+    // a fresh upload session against an item that is no longer uploadable.
     if (subtitle) await studioApi.uploadImportQueueSubtitle(itemId, subtitle)
+    try { localStorage.removeItem(key) } catch { /* Best-effort cleanup. */ }
     return result
   },
   uploadImportQueueSubtitle: (itemId: string, subtitle: File): Promise<{ item: DurableQueueItem }> => {
