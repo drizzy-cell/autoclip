@@ -222,7 +222,7 @@ async def put_resumable_import_upload_chunk(
     request: Request,
 ):
     content_range = request.headers.get("content-range", "")
-    match = __import__("re").fullmatch(r"bytes (\\d+)-(\\d+)/(\\d+)", content_range)
+    match = __import__("re").fullmatch(r"bytes (\d+)-(\d+)/(\d+)", content_range)
     if not match:
         raise HTTPException(422, "A valid Content-Range header is required")
     payload = await request.body()
