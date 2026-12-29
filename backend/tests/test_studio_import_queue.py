@@ -984,8 +984,7 @@ def test_resumable_upload_accepts_retried_chunks_and_commits_complete_source(
     create(desktop_client)
     response = desktop_client.post(
         "/studio/import-queue/items/item-one/uploads",
-        json={"batch_id": import_queue.get_item("item-one")["batch_id"],
-              "size": 10, "extension": ".mp4", "upload_id": "a" * 32},
+        json={"size": 10, "extension": ".mp4", "upload_id": "a" * 32},
     )
     assert response.status_code == 200, response.text
     payload = b"abcdefghij"
@@ -1034,7 +1033,7 @@ def test_resumable_upload_rejects_conflicting_duplicate_chunk(desktop_client, mo
     batch_id = import_queue.get_item("item-one")["batch_id"]
     session = desktop_client.post(
         "/studio/import-queue/items/item-one/uploads",
-        json={"batch_id": batch_id, "size": 8, "extension": ".mp4", "upload_id": "b" * 32},
+        json={"size": 8, "extension": ".mp4", "upload_id": "b" * 32},
     )
     assert session.status_code == 200, session.text
     url = f"/studio/import-queue/items/item-one/uploads/{'b' * 32}/chunks"
