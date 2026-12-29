@@ -30,10 +30,16 @@ def _paths(item_id: str, upload_id: str) -> tuple[Path, Path, Path]:
         raise import_queue.QueueInvalid("upload session id is invalid")
     directory = import_queue.item_directory(item_id)
     root = directory / ".resumable"
+    if root.is_symlink():
+        raise import_queue.QueueCorrupt("upload session root is invalid")
     root.mkdir(parents=True, exist_ok=True)
     session_dir = root / upload_id
-    if session_dir.exists() and session_dir.is_symlink():
+    if session_dir.is_symlink():
         raise import_queue.QueueCorrupt("upload session path is invalid")
+    try:
+        session_dir.resolve().relative_to(root.resolve())
+    except ValueError:
+        raise import_queue.QueueCorrupt("upload session path escaped its root") from None
     return root, session_dir, session_dir / "session.json"
 
 
@@ -170,6 +176,8 @@ def finalize(item_id: str, upload_id: str) -> dict:
                 for index in range(count):
                     part = session_dir / f"{index}.part"
                     expected = state["chunks"][str(index)]
+                    if part.is_symlink() or not part.is_file():
+                        raise import_queue.QueueCorrupt("stored upload chunk path is invalid")
                     payload = part.read_bytes()
                     if len(payload) != expected["size"] or hashlib.sha256(payload).hexdigest() != expected["sha256"]:
                         raise import_queue.QueueCorrupt("stored upload chunk failed integrity validation")
