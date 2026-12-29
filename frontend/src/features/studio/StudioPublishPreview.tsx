@@ -76,12 +76,9 @@ export default function StudioPublishPreview({ projectId, job, draft, variant, a
         acToast.success({ key: 'composer-dl', content: t('已保存到下载文件夹') })
       } else {
         studioDownloadRequested(projectId, job.job_id, { ...analytics, artifact_type: 'video' })
-        const link = document.createElement('a')
-        link.href = await studioApi.mediaAccessUrl(studioApi.video(projectId, job.job_id, true))
-        link.download = ''
-        document.body.appendChild(link)
-        link.click()
-        link.remove()
+        // Open the download target before awaiting the grant request; Safari
+        // can block synthetic anchor clicks after user activation has expired.
+        await studioApi.downloadMedia(studioApi.video(projectId, job.job_id, true))
         markOutputTaken(projectId)
       }
     } catch {
@@ -116,12 +113,7 @@ export default function StudioPublishPreview({ projectId, job, draft, variant, a
         revealVideo: revealInFolder,
         downloadInBrowser: async () => {
           studioDownloadRequested(projectId, job.job_id, { ...analytics, strategy_id: strategyId, artifact_type: 'video' })
-          const link = document.createElement('a')
-          link.href = await studioApi.mediaAccessUrl(studioApi.video(projectId, job.job_id, true))
-          link.download = ''
-          document.body.appendChild(link)
-          link.click()
-          link.remove()
+          await studioApi.downloadMedia(studioApi.video(projectId, job.job_id, true))
         },
         openCreatorPage: async (url) => {
           const { openExternalLink } = await import('../../utils/externalLinks')
