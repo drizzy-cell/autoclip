@@ -43,6 +43,8 @@ def create_media_access_grant(body: MediaAccessGrantRequest):
 
     allowed = (
         r"^/api/v1/studio/[a-f0-9-]{36}/source$",
+        # Zero-key local-preview projects use preview-<10 lowercase hex> IDs.
+        r"^/api/v1/studio/preview-[a-f0-9]{10}/exports/[A-Za-z0-9_-]{1,100}/video$",
         r"^/api/v1/studio/[a-f0-9-]{36}/source-preview/video$",
         r"^/api/v1/studio/[a-f0-9-]{36}/exports/[A-Za-z0-9_-]{1,100}/video$",
         r"^/api/v1/studio/[a-f0-9-]{36}/drafts/[A-Za-z0-9_-]{1,100}/clean-video$",
