@@ -87,23 +87,40 @@ export const studioApi = {
     subtitle: File | null,
     onProgress?: (ratio: number) => void,
   ): Promise<{ item: DurableQueueItem }> => {
-    if (!globalThis.crypto?.subtle || typeof localStorage === 'undefined') {
-      throw new Error('Secure resumable upload storage is unavailable in this browser')
+    if (!globalThis.crypto?.subtle) {
+      throw new Error('Secure hashing is unavailable in this browser')
     }
     const key = `autoclip:resumable-upload:${itemId}`
-    const sampleSize = 64 * 1024
-    const first = new Uint8Array(await video.slice(0, sampleSize).arrayBuffer())
-    const last = new Uint8Array(await video.slice(Math.max(0, video.size - sampleSize)).arrayBuffer())
-    const sample = new Uint8Array(first.length + last.length)
-    sample.set(first); sample.set(last, first.length)
-    const sampleDigest = await globalThis.crypto.subtle.digest('SHA-256', sample)
-    const sampleHash = Array.from(new Uint8Array(sampleDigest), value => value.toString(16).padStart(2, '0')).join('')
-    const fingerprint = JSON.stringify({ name: video.name, size: video.size, lastModified: video.lastModified, sampleHash })
-    let uploadId = ''
-    try {
-      const saved = JSON.parse(localStorage.getItem(key) || 'null') as { fingerprint?: string; uploadId?: string } | null
-      if (saved?.fingerprint === fingerprint && /^[a-f0-9]{32}$/.test(saved.uploadId || '')) uploadId = saved.uploadId!
-    } catch { /* Ignore stale or malformed local session hints. */ }
+    // Hash every byte, in bounded chunks, before reusing a prior session. A
+    // first/last-block sample can collide when two different videos share
+    // metadata and matching edges; full chunk hashes make resume identity exact.
+    const fingerprintChunkSize = 8 * 1024 * 1024
+    const chunkHashes: string[] = []
+    const chunkCount = Math.ceil(video.size / fingerprintChunkSize)
+    for (let index = 0; index < chunkCount; index++) {
+      const start = index * fingerprintChunkSize
+      const bytes = await video.slice(start, Math.min(video.size, start + fingerprintChunkSize)).arrayBuffer()
+      const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes)
+      chunkHashes.push(Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, '0')).join(''))
+      onProgress?.(chunkCount ? 0.05 * ((index + 1) / chunkCount) : 0)
+    }
+    const fingerprintInput = new TextEncoder().encode(JSON.stringify({
+      name: video.name, size: video.size, lastModified: video.lastModified,
+      chunkSize: fingerprintChunkSize, chunkHashes,
+    }))
+    const fingerprintDigest = await globalThis.crypto.subtle.digest('SHA-256', fingerprintInput)
+    const fingerprint = Array.from(new Uint8Array(fingerprintDigest), value => value.toString(16).padStart(2, '0')).join('')
+    // Safari private browsing/storage restrictions disable cross-reload resume,
+    // but must not prevent a valid upload from completing.
+    let storage: Storage | undefined
+    try { storage = globalThis.localStorage } catch { storage = undefined }
+    const readSessionHint = () => {
+      try {
+        const saved = JSON.parse(storage?.getItem(key) || 'null') as { fingerprint?: string; uploadId?: string } | null
+        return saved?.fingerprint === fingerprint && /^[a-f0-9]{32}$/.test(saved.uploadId || '') ? saved.uploadId! : ''
+      } catch { return '' }
+    }
+    let uploadId = readSessionHint()
     const created = await api.post<unknown, {
       upload_id: string; chunk_size: number; received_chunks: number[]; chunk_count: number
     }>(`/studio/import-queue/items/${encodeURIComponent(itemId)}/uploads`, {
@@ -112,14 +129,13 @@ export const studioApi = {
       ...(uploadId ? { upload_id: uploadId } : {}),
     }, { timeout: 0 })
     uploadId = created.upload_id
-    // Safari private browsing or storage restrictions must not turn a valid upload
-    // into a hard failure. Without persistence this transfer still works, but cannot
-    // resume after the tab is closed.
-    try { localStorage.setItem(key, JSON.stringify({ fingerprint, uploadId })) } catch { /* Best-effort resume hint. */ }
+    try { storage?.setItem(key, JSON.stringify({ fingerprint, uploadId })) } catch { /* Best-effort resume hint. */ }
     const sessionPath = `/studio/import-queue/items/${encodeURIComponent(itemId)}/uploads/${uploadId}`
     const session = await api.get<unknown, { chunk_size: number; received_chunks: number[]; chunk_count: number }>(sessionPath)
     const chunkSize = session.chunk_size
-    if (!Number.isSafeInteger(chunkSize) || chunkSize <= 0) throw new Error('Server returned an invalid upload chunk size')
+    if (!Number.isSafeInteger(chunkSize) || chunkSize <= 0 || chunkSize !== fingerprintChunkSize) {
+      throw new Error('Server returned an unsupported upload chunk size')
+    }
     const received = new Set(session.received_chunks)
     const totalChunks = Math.ceil(video.size / chunkSize)
     let completedBytes = 0
@@ -128,19 +144,17 @@ export const studioApi = {
       const blob = video.slice(start, Math.min(video.size, start + chunkSize))
       if (received.has(index)) {
         completedBytes += blob.size
-        onProgress?.(Math.min(1, completedBytes / video.size))
+        onProgress?.(0.05 + 0.95 * Math.min(1, completedBytes / video.size))
         continue
       }
-      const bytes = await blob.arrayBuffer()
-      const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes)
-      const sha256 = Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, '0')).join('')
+      const sha256 = chunkHashes[index]
       const end = start + blob.size - 1
       await api.put(`${sessionPath}/chunks`, blob, {
         headers: { 'Content-Type': 'application/octet-stream', 'Content-Range': `bytes ${start}-${end}/${video.size}`, 'X-Chunk-SHA256': sha256 },
         timeout: 0,
       })
       completedBytes += blob.size
-      onProgress?.(Math.min(1, completedBytes / video.size))
+      onProgress?.(0.05 + 0.95 * Math.min(1, completedBytes / video.size))
     }
     const result = await api.post<unknown, { item: DurableQueueItem }>(`${sessionPath}/finalize`, undefined, { timeout: 0 })
     // Keep the completed source receipt until subtitle upload succeeds. If the
@@ -148,7 +162,8 @@ export const studioApi = {
     // finalize (idempotent) and then retries the subtitle instead of creating
     // a fresh upload session against an item that is no longer uploadable.
     if (subtitle) await studioApi.uploadImportQueueSubtitle(itemId, subtitle)
-    try { localStorage.removeItem(key) } catch { /* Best-effort cleanup. */ }
+    try { storage?.removeItem(key) } catch { /* Best-effort cleanup. */ }
+    onProgress?.(1)
     return result
   },
   uploadImportQueueSubtitle: (itemId: string, subtitle: File): Promise<{ item: DurableQueueItem }> => {
@@ -356,6 +371,22 @@ signal); every HTTP answer (even a 500) is seen. */
       if (key !== 'media_grant') granted.searchParams.set(key, value)
     }
     return granted.toString()
+  },
+  /**
+   * Open a browser download target while the click's user activation is still
+   * live, then navigate it once the short-lived media grant has been fetched.
+   * Safari may block a synthetic anchor click after an awaited network request.
+   */
+  downloadMedia: async (rawUrl: string): Promise<void> => {
+    const targetWindow = window.open('about:blank', '_blank')
+    if (!targetWindow) throw new Error('Allow pop-ups to download this file')
+    try {
+      const url = await studioApi.mediaAccessUrl(rawUrl)
+      targetWindow.location.replace(url)
+    } catch (error) {
+      targetWindow.close()
+      throw error
+    }
   },
   cleanVideo: (pid: string, draftId: string, download = true) => `${api.defaults.baseURL}/studio/${encodeURIComponent(pid)}/drafts/${encodeURIComponent(draftId)}/clean-video${download ? '?download=true' : ''}`,
   draftSrt: (pid: string, draftId: string) => `${api.defaults.baseURL}/studio/${encodeURIComponent(pid)}/drafts/${encodeURIComponent(draftId)}/subtitles.srt`,
