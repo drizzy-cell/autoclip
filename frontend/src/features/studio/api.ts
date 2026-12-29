@@ -121,13 +121,25 @@ export const studioApi = {
       } catch { return '' }
     }
     let uploadId = readSessionHint()
-    const created = await api.post<unknown, {
+    const createSession = (existingUploadId = '') => api.post<unknown, {
       upload_id: string; chunk_size: number; received_chunks: number[]; chunk_count: number
     }>(`/studio/import-queue/items/${encodeURIComponent(itemId)}/uploads`, {
       size: video.size,
       extension: (video.name.match(/\.[^.]+$/)?.[0] || '').toLowerCase(),
-      ...(uploadId ? { upload_id: uploadId } : {}),
+      ...(existingUploadId ? { upload_id: existingUploadId } : {}),
     }, { timeout: 0 })
+    let created: Awaited<ReturnType<typeof createSession>>
+    try {
+      created = await createSession(uploadId)
+    } catch (error) {
+      const response = (error as { response?: { status?: number; data?: { detail?: unknown } } })?.response
+      const expired = response?.status === 409 && String(response.data?.detail || '').toLowerCase().includes('expired')
+      if (!uploadId || !expired) throw error
+      // The 24-hour server session may have expired while Safari was closed.
+      // Discard only that stale hint and start a fresh session for this exact file.
+      try { storage?.removeItem(key) } catch { /* Best-effort stale-hint cleanup. */ }
+      created = await createSession()
+    }
     uploadId = created.upload_id
     try { storage?.setItem(key, JSON.stringify({ fingerprint, uploadId })) } catch { /* Best-effort resume hint. */ }
     const sessionPath = `/studio/import-queue/items/${encodeURIComponent(itemId)}/uploads/${uploadId}`
