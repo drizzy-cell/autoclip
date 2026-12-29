@@ -71,10 +71,35 @@ def _visual_activity(video: Path, start: float, end: float) -> tuple[float, floa
     return round(motion, 4), round(min(1.0, cuts * 2.0), 4)
 
 
+def _speech_ratio(video: Path, start: float, end: float) -> float:
+    """Optional local WebRTC VAD; absence of the optional runtime is a neutral signal."""
+    from backend.core.optional_deps import safe_import_optional
+    vad_module = safe_import_optional("webrtcvad", reason="multimodal_evidence_vad")
+    if vad_module is None:
+        return 0.0
+    span = max(0.1, end - start)
+    raw = _run([
+        get_ffmpeg_path(), "-v", "error", "-ss", str(start), "-i", str(video),
+        "-t", str(span), "-vn", "-ac", "1", "-ar", "16000",
+        "-f", "s16le", "pipe:1",
+    ], timeout=min(45, max(10, span * 1.5)))
+    frame_bytes = 960  # 30 ms at 16 kHz, signed 16-bit mono.
+    frames = [raw[i:i + frame_bytes] for i in range(0, len(raw) - frame_bytes + 1, frame_bytes)]
+    if not frames:
+        return 0.0
+    detector = vad_module.Vad(2)
+    voiced = sum(bool(detector.is_speech(frame, 16000)) for frame in frames)
+    return round(voiced / len(frames), 4)
+
+
 def measure_candidate(video: Path, start: float, end: float) -> Evidence:
     """Extract bounded local signals for one candidate interval."""
     if not math.isfinite(start) or not math.isfinite(end) or start < 0 or end <= start:
         raise ValueError("candidate bounds must be finite and increasing")
+    try:
+        speech = _speech_ratio(video, start, end)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        speech = 0.0
     try:
         audio = _audio_energy(video, start, end)
     except (OSError, subprocess.SubprocessError, ValueError):
@@ -83,7 +108,7 @@ def measure_candidate(video: Path, start: float, end: float) -> Evidence:
         motion, cuts = _visual_activity(video, start, end)
     except (OSError, subprocess.SubprocessError, ValueError):
         motion, cuts = 0.0, 0.0
-    return Evidence(audio_energy=audio, motion=motion, scene_change=cuts)
+    return Evidence(speech=speech, audio_energy=audio, motion=motion, scene_change=cuts)
 
 
 def rank_candidates(video: Path, events: list, audit: list[dict], category: str) -> tuple[list, list[dict]]:
