@@ -3433,5 +3433,13 @@
   "studio.launcher.output_language_source": "Theo video gốc",
   "studio.launcher.output_language_platform_zh": "Tiếng Trung (nền tảng)",
   "studio.launcher.output_language_mixed": "Gốc / Tiếng Trung",
-  "studio.workbench.silence_trim_stale": "Cảnh đã thay đổi trong lúc cắt khoảng lặng — chỉnh sửa mới nhất của bạn đã được giữ lại. Hãy chạy lại nếu cần."
+  "studio.workbench.silence_trim_stale": "Cảnh đã thay đổi trong lúc cắt khoảng lặng — chỉnh sửa mới nhất của bạn đã được giữ lại. Hãy chạy lại nếu cần.",
+  "视频类型": "Thể loại video",
+  "选择最接近的类型，帮助分析器采用合适的信号权重。": "Chọn thể loại gần nhất để bộ phân tích sử dụng trọng số tín hiệu phù hợp.",
+  "通用视频": "Video tổng quát",
+  "体育 / 足球": "Thể thao / bóng đá",
+  "播客": "Podcast",
+  "访谈": "Phỏng vấn",
+  "旅行 / Vlog": "Du lịch / vlog",
+  "教育 / 教程": "Giáo dục / hướng dẫn"
 }
