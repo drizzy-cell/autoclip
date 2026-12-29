@@ -46,6 +46,7 @@ def create_media_access_grant(body: MediaAccessGrantRequest):
         r"^/api/v1/studio/[a-f0-9-]{36}/source-preview/video$",
         r"^/api/v1/studio/[a-f0-9-]{36}/exports/[A-Za-z0-9_-]{1,100}/video$",
         r"^/api/v1/studio/[a-f0-9-]{36}/drafts/[A-Za-z0-9_-]{1,100}/clean-video$",
+        r"^/api/v1/studio/[a-f0-9-]{36}/drafts/[A-Za-z0-9_-]{1,100}/subtitles\.srt$",
     )
     if not any(re.fullmatch(pattern, body.path) for pattern in allowed):
         raise HTTPException(422, "该媒体路径不允许使用临时访问授权")
