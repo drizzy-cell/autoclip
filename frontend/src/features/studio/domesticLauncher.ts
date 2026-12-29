@@ -25,7 +25,7 @@ export async function launchDomesticPublish(input: {
   copyCaption: (text: string) => Promise<boolean>
   saveVideo: () => Promise<string>
   revealVideo: (localPath: string) => Promise<void>
-  downloadInBrowser: () => void
+  downloadInBrowser: () => Promise<void> | void
   openCreatorPage: (url: string) => Promise<void> | void
 }): Promise<DomesticLaunchResult> {
   const url = creatorUploadUrl(input.strategyId)
@@ -33,6 +33,10 @@ export async function launchDomesticPublish(input: {
     throw new Error(`No creator upload URL for strategy: ${input.strategyId}`)
   }
 
+  // Start the browser download synchronously while the original click's user
+  // activation is still available. The returned promise is awaited below so
+  // grant failures are handled by the caller instead of becoming unhandled.
+  const browserDownload = input.desktop ? Promise.resolve() : Promise.resolve(input.downloadInBrowser())
   const copied = input.caption ? await input.copyCaption(input.caption) : false
   let savedPath = input.cachedVideoPath || ''
   let revealed = false
@@ -54,7 +58,7 @@ export async function launchDomesticPublish(input: {
       }
     }
   } else {
-    input.downloadInBrowser()
+    await browserDownload
   }
 
   await input.openCreatorPage(url)
