@@ -344,6 +344,19 @@ signal); every HTTP answer (even a 500) is seen. */
   thumbnail: (pid: string, draft: string, revision: number, job?: string) => `${api.defaults.baseURL}/studio/${pid}/drafts/${draft}/thumbnail?revision=${revision}${job ? `&job_id=${job}` : ''}`,
   frame: (pid: string, at: number) => `${api.defaults.baseURL}/studio/${pid}/frame?t=${Math.max(0, Math.round(at * 10) / 10)}`,
   video: (pid: string, jid: string, download = false) => `${api.defaults.baseURL}/studio/${pid}/exports/${jid}/video${download ? '?download=true' : ''}`,
+  mediaAccessUrl: async (rawUrl: string): Promise<string> => {
+    const target = new URL(rawUrl, window.location.origin)
+    const response = await api.post<{ url: string; expires_in: number }>('/studio/media-access-grants', {
+      path: target.pathname,
+      ttl_seconds: 120,
+    })
+    const granted = new URL(response.url, target.origin)
+    // Preserve harmless route parameters such as the download disposition flag.
+    for (const [key, value] of target.searchParams) {
+      if (key !== 'media_grant') granted.searchParams.set(key, value)
+    }
+    return granted.toString()
+  },
   cleanVideo: (pid: string, draftId: string, download = true) => `${api.defaults.baseURL}/studio/${encodeURIComponent(pid)}/drafts/${encodeURIComponent(draftId)}/clean-video${download ? '?download=true' : ''}`,
   draftSrt: (pid: string, draftId: string) => `${api.defaults.baseURL}/studio/${encodeURIComponent(pid)}/drafts/${encodeURIComponent(draftId)}/subtitles.srt`,
   startLocalPreview: (opts: {
