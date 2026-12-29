@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Btn, Icon, fmtDuration } from '../../ui'
@@ -25,6 +25,17 @@ export default function StudioPublishPreview({ projectId, job, draft, variant, a
   const [editedPost, setEditedPost] = useState<typeof job.post>()
   const [coverStamp, setCoverStamp] = useState(0)
   const [downloading, setDownloading] = useState(false)
+  const [videoMediaUrl, setVideoMediaUrl] = useState('')
+  useEffect(() => {
+    let active = true
+    setVideoMediaUrl('')
+    void studioApi.mediaAccessUrl(studioApi.video(projectId, job.job_id)).then(url => {
+      if (active) setVideoMediaUrl(url)
+    }).catch(() => {
+      if (active) setVideoMediaUrl(studioApi.video(projectId, job.job_id))
+    })
+    return () => { active = false }
+  }, [projectId, job.job_id])
   const [domesticBusy, setDomesticBusy] = useState<string | null>(null)
   const savedVideoPathRef = useRef<{ jobId: string; path: string } | null>(null)
   const coverChanged = useCallback(() => { setCoverStamp(Date.now()); onRefresh() }, [onRefresh])
@@ -60,7 +71,7 @@ export default function StudioPublishPreview({ projectId, job, draft, variant, a
       } else {
         studioDownloadRequested(projectId, job.job_id, { ...analytics, artifact_type: 'video' })
         const link = document.createElement('a')
-        link.href = studioApi.video(projectId, job.job_id, true)
+        link.href = await studioApi.mediaAccessUrl(studioApi.video(projectId, job.job_id, true))
         link.download = ''
         document.body.appendChild(link)
         link.click()
@@ -97,10 +108,10 @@ export default function StudioPublishPreview({ projectId, job, draft, variant, a
           return saved
         },
         revealVideo: revealInFolder,
-        downloadInBrowser: () => {
+        downloadInBrowser: async () => {
           studioDownloadRequested(projectId, job.job_id, { ...analytics, strategy_id: strategyId, artifact_type: 'video' })
           const link = document.createElement('a')
-          link.href = studioApi.video(projectId, job.job_id, true)
+          link.href = await studioApi.mediaAccessUrl(studioApi.video(projectId, job.job_id, true))
           link.download = ''
           document.body.appendChild(link)
           link.click()
@@ -164,7 +175,7 @@ export default function StudioPublishPreview({ projectId, job, draft, variant, a
               playsInline
               preload="metadata"
               poster={poster}
-              src={studioApi.video(projectId, job.job_id)}
+              src={videoMediaUrl || undefined}
               aria-label={t('播放成片')}
             />
             <span className="studio-composer-video-badge" aria-hidden="true">
