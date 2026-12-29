@@ -102,7 +102,11 @@ def inspect_project(project_id, options, url=None, browser=None, *, producer=Non
         style = style_for_request(getattr(options, 'html_template', None), features)
         branding_dict = options.branding.model_dump()
         branding_dict['outro_enabled'] = bool(branding_dict.get('outro_enabled', True)) and bool(load_output_branding().enabled)
+        from backend.services.studio.media_categories import resolve_category
+        category_profile = resolve_category(getattr(options, 'media_category', 'general'))
         state['generation'] = {
+            'media_category': category_profile.key,
+            'media_category_weights': dict(zip(('speech', 'audio_energy', 'motion', 'scene_change', 'semantic'), category_profile.weights)),
             'requested_platforms': list(options.platforms),
             'branding': branding_dict,
             'output_captions': load_output_captions().enabled,

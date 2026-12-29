@@ -899,7 +899,7 @@ export default function CreativeImport({ onImported, blocked = false, onBlocked,
         if (replayOrigin && replayFile.current?.replay) body.append('channel_replay_id', replayFile.current.replay.id)
         if (replayOrigin) body.append('replay_source', replayOrigin + '_file')
       }
-      body.append('goal', replayOrigin ? 'auto' : options.goal); body.append('language', options.language); body.append('instruction', options.instruction)
+      body.append('goal', replayOrigin ? 'auto' : options.goal); body.append('media_category', options.media_category || 'general'); body.append('language', options.language); body.append('instruction', options.instruction)
       if (options.skip_transcription) body.append('skip_transcription', 'true')
       platforms.forEach(platform => body.append('platforms', platform))
       body.append('auto_start', 'true')

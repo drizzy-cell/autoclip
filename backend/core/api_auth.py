@@ -14,8 +14,11 @@ Policy:
 """
 from __future__ import annotations
 
+import base64
 import functools
+import hashlib
 import hmac
+import time
 import ipaddress
 import os
 import re
@@ -145,6 +148,51 @@ def _extract_presented_token(scope: Scope, *, allow_query: bool = False) -> str:
         return ""
 
 
+
+def _valid_media_grant(scope: Scope, path: str, secret: str) -> bool:
+    """Validate a short-lived, path-bound, read-only native-media grant."""
+    if scope["type"] != "http" or str(scope.get("method") or "GET").upper() not in ("GET", "HEAD"):
+        return False
+    qs = scope.get("query_string") or b""
+    try:
+        values = parse_qs(qs.decode("latin-1"), keep_blank_values=False).get("media_grant")
+        token = (values[0] or "").strip() if values else ""
+        encoded, supplied_sig = token.split(".")
+        raw = base64.b64decode(
+            encoded + "=" * (-len(encoded) % 4), altchars=b"-_", validate=True
+        )
+        expiry_text, granted_path = raw.decode("utf-8").split("\n", 1)
+        expiry = int(expiry_text)
+    except (ValueError, UnicodeError, TypeError):
+        return False
+    now = int(time.time())
+    if granted_path != path or expiry < now or expiry > now + 300:
+        return False
+    expected = hmac.new(secret.encode("utf-8"), raw, hashlib.sha256).digest()
+    try:
+        supplied = base64.b64decode(
+            supplied_sig + "=" * (-len(supplied_sig) % 4),
+            altchars=b"-_",
+            validate=True,
+        )
+    except (ValueError, TypeError):
+        return False
+    return hmac.compare_digest(expected, supplied)
+
+
+def create_media_grant(path: str, secret: str, *, ttl_seconds: int = 120) -> str:
+    """Create a URL-safe grant scoped to one API path for at most five minutes."""
+    if not path.startswith("/api/") or "?" in path or "#" in path:
+        raise ValueError("media grant path must be an exact API path")
+    if not 1 <= int(ttl_seconds) <= 300:
+        raise ValueError("media grant lifetime must be between 1 and 300 seconds")
+    raw = f"{int(time.time()) + int(ttl_seconds)}\n{path}".encode("utf-8")
+    encoded = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+    signature = hmac.new(secret.encode("utf-8"), raw, hashlib.sha256).digest()
+    sig = base64.urlsafe_b64encode(signature).decode("ascii").rstrip("=")
+    return f"{encoded}.{sig}"
+
+
 def _is_template_preview_asset_read(scope: Scope, path: str) -> bool:
     return (
         scope["type"] == "http"
@@ -187,6 +235,9 @@ class ApiTokenAuthMiddleware:
             "1", "true", "yes", "on",
         }
         if configured_token or require_token:
+            if configured_token and _valid_media_grant(scope, path, configured_token):
+                await self.app(scope, receive, send)
+                return
             presented = _extract_presented_token(scope, allow_query=is_preview_media)
             if not configured_token or not presented or not hmac.compare_digest(presented, configured_token):
                 await self._reject(

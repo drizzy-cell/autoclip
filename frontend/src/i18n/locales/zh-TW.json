@@ -3433,5 +3433,13 @@
   "studio.launcher.output_language_source": "跟隨原片",
   "studio.launcher.output_language_platform_zh": "中文（依平台）",
   "studio.launcher.output_language_mixed": "跟隨原片 / 中文",
-  "studio.workbench.silence_trim_stale": "去停頓期間片段已修改，已保留你的最新編輯；如需去停頓請重新點擊。"
+  "studio.workbench.silence_trim_stale": "去停頓期間片段已修改，已保留你的最新編輯；如需去停頓請重新點擊。",
+  "视频类型": "影片類型",
+  "选择最接近的类型，帮助分析器采用合适的信号权重。": "選擇最接近的類型，協助分析器採用合適的訊號權重。",
+  "通用视频": "一般影片",
+  "体育 / 足球": "體育 / 足球",
+  "播客": "Podcast",
+  "访谈": "訪談",
+  "旅行 / Vlog": "旅行 / Vlog",
+  "教育 / 教程": "教育 / 教學"
 }

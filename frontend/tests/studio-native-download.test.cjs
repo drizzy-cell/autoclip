@@ -28,8 +28,10 @@ test('empty files and native errors do not report success; user retry may succee
  await load({result:{sizeBytes:9}}).saveStudioExport('p','j')
 })
 
-function link({ desktop = true, save } = {}) {
+function link({ desktop = true, save, popupBlocked = false } = {}) {
  const calls = [], exports = {}, refs = []
+ const popup = { location: { replace: url => calls.push(['navigate', url]) }, close: () => calls.push('close-popup') }
+ const browserWindow = { open: (url, target) => { calls.push(['open', url, target]); return popupBlocked ? null : popup } }
  const file = path.resolve(__dirname, '../src/features/studio/StudioDownloadLink.tsx')
  const mocks = {
   react: { useRef: value => { const ref={current:value};refs.push(ref);return ref }, useState: value => [value,()=>{}] },
@@ -49,19 +51,28 @@ function link({ desktop = true, save } = {}) {
     },
   },
   '../../ui': { Icon: { ChevronDown: () => ({}) } },
-  './api': { studioApi:{video:()=>'/immutable.mp4?download=true'} },
+  './api': { studioApi:{
+   video:()=>'/immutable.mp4?download=true',
+   mediaAccessUrl:async url=>{calls.push(['grant',url]);return '/granted.mp4'},
+   downloadMedia:async url=>{
+    const target=browserWindow.open('about:blank','_blank')
+    if(!target) throw Error('Allow pop-ups to download this file')
+    try { const granted=await mocks['./api'].studioApi.mediaAccessUrl(url);target.location.replace(granted) }
+    catch(error) { target.close();throw error }
+   },
+  } },
   './nativeDownload': { isDesktopDownload:()=>desktop,saveStudioExport:save|| (async()=>''), revealInFolder: async p => calls.push(['reveal', p]) },
   './overrides': { markOutputTaken() {} },
  }
  const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText
- runInSandbox(code,{exports,require:id=>{assert.ok(mocks[id],id);return mocks[id]}})
+ runInSandbox(code,{exports,require:id=>{assert.ok(mocks[id],id);return mocks[id]},window:browserWindow,document:{createElement:()=>({click:()=>calls.push('click'),remove:()=>{}}),body:{appendChild:()=>{}}}})
  return {props:exports.default({projectId:'p',jobId:'j'}),calls,refs}
 }
 test('browser link keeps its download navigation; desktop blocks duplicate clicks while saving',async()=>{
  const web=link({desktop:false});let prevented=0;const event={preventDefault:()=>prevented++}
- await web.props.onClick(event);assert.equal(prevented,0);assert.equal(web.props.href,'/immutable.mp4?download=true');assert.equal(web.props.download,true)
+ await web.props.onClick(event);assert.equal(prevented,1);assert.equal(web.props.href,'/immutable.mp4?download=true');assert.equal(web.props.download,true);assert.deepEqual(web.calls,['intent',['open','about:blank','_blank'],['grant','/immutable.mp4?download=true'],['navigate','/granted.mp4']])
  let finish;let saves=0;const app=link({save:()=>{saves++;return new Promise(resolve=>finish=resolve)}})
- const pending=app.props.onClick(event);await app.props.onClick(event);assert.equal(saves,1);assert.equal(prevented,2);assert.deepEqual(app.calls,['intent'])
+ const pending=app.props.onClick(event);await app.props.onClick(event);assert.equal(saves,1);assert.equal(prevented,3);assert.deepEqual(app.calls,['intent'])
  finish();await pending;assert.deepEqual(app.calls,['intent','success'])
 })
 test('native failure leaves the link retryable without reporting success',async()=>{
@@ -144,4 +155,10 @@ test('classifyNativeDownloadError maps Tauri strings to non-PII error codes and 
    exception: { values: [{ type: 'Error', value: 'leak' }] },
  })
  assert.equal(stripped.tags.error_code, undefined)
+})
+
+test('browser download opens its target during the click and reports blocked pop-ups',async()=>{
+ const blocked=link({desktop:false,popupBlocked:true})
+ await blocked.props.onClick({preventDefault(){}})
+ assert.deepEqual(blocked.calls,['intent',['open','about:blank','_blank'],'error'])
 })

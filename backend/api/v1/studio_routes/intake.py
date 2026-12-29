@@ -315,7 +315,10 @@ def capabilities():
     except (ValueError, UserFacingError):
         visual_analysis = False
         visual_model = ""
+    from backend.services.studio.media_categories import available_categories
+
     return {
+        "media_categories": list(available_categories()),
         "visual_analysis": visual_analysis,
         "visual_model": visual_model,
         "languages": ["source", *SUPPORTED_LANGUAGES],
@@ -389,6 +392,7 @@ def _build_import_options(
 async def import_visual(
     request: Request,
     goal: Literal["auto", "content", "highlight", "promo"] = Form("auto"),
+    media_category: Literal["general", "podcast", "interview", "gaming", "sports", "music", "travel", "education"] = Form("general"),
     language: Language = Form("source"),
     aspect: Literal["original", "portrait", "landscape"] | None = Form(None),
     duration: int | None = Form(None, ge=10, le=120),
@@ -490,6 +494,7 @@ async def import_visual(
             source_window_end=eff_window_end,
             max_clips=max_clips,
             goal=goal,
+            media_category=media_category,
             replay_source="obs",
             language=language,
             aspect=aspect,
@@ -593,6 +598,7 @@ async def import_visual(
             source_window_end=eff_window_end,
             max_clips=max_clips,
             goal=goal,
+            media_category=media_category,
             replay_source="twitch_archive" if twitch_video_id else replay_source,
             language=language,
             aspect=aspect,

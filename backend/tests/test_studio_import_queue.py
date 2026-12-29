@@ -4,6 +4,7 @@ from __future__ import annotations
 
 # Re-export the shared Studio fixtures; pytest resolves them by name.
 # ruff: noqa: F401, F811
+import hashlib
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -971,3 +972,86 @@ def test_stop_background_clears_stop_flag_once_worker_exits(monkeypatch):
         "cancelled",
         "",
     )
+
+
+
+def test_resumable_upload_accepts_retried_chunks_and_commits_complete_source(
+    desktop_client, monkeypatch
+):
+    from backend.services.studio import resumable_import_uploads as uploads
+
+    monkeypatch.setattr(uploads, "CHUNK_SIZE", 4)
+    create(desktop_client)
+    response = desktop_client.post(
+        "/studio/import-queue/items/item-one/uploads",
+        json={"size": 10, "extension": ".mp4", "upload_id": "a" * 32},
+    )
+    assert response.status_code == 200, response.text
+    payload = b"abcdefghij"
+    first = payload[:4]
+    response = desktop_client.put(
+        f"/studio/import-queue/items/item-one/uploads/{'a' * 32}/chunks",
+        content=first,
+        headers={"content-range": "bytes 0-3/10",
+                 "x-chunk-sha256": hashlib.sha256(first).hexdigest()},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["duplicate"] is False
+
+    retry = desktop_client.put(
+        f"/studio/import-queue/items/item-one/uploads/{'a' * 32}/chunks",
+        content=first,
+        headers={"content-range": "bytes 0-3/10",
+                 "x-chunk-sha256": hashlib.sha256(first).hexdigest()},
+    )
+    assert retry.status_code == 200, retry.text
+    assert retry.json()["duplicate"] is True
+
+    for start, part in ((4, payload[4:8]), (8, payload[8:])):
+        result = desktop_client.put(
+            f"/studio/import-queue/items/item-one/uploads/{'a' * 32}/chunks",
+            content=part,
+            headers={"content-range": f"bytes {start}-{start + len(part) - 1}/10",
+                     "x-chunk-sha256": hashlib.sha256(part).hexdigest()},
+        )
+        assert result.status_code == 200, result.text
+
+    finalized = desktop_client.post(
+        f"/studio/import-queue/items/item-one/uploads/{'a' * 32}/finalize"
+    )
+    assert finalized.status_code == 200, finalized.text
+    item = import_queue.get_item("item-one")
+    assert item["status"] == "ready"
+    assert (import_queue.item_directory("item-one") / item["source_rel"]).read_bytes() == payload
+    repeated = desktop_client.post(
+        f"/studio/import-queue/items/item-one/uploads/{'a' * 32}/finalize"
+    )
+    assert repeated.status_code == 200, repeated.text
+    assert repeated.json()["item"]["status"] == "ready"
+
+
+def test_resumable_upload_rejects_conflicting_duplicate_chunk(desktop_client, monkeypatch):
+    from backend.services.studio import resumable_import_uploads as uploads
+
+    monkeypatch.setattr(uploads, "CHUNK_SIZE", 4)
+    create(desktop_client)
+    session = desktop_client.post(
+        "/studio/import-queue/items/item-one/uploads",
+        json={"size": 8, "extension": ".mp4", "upload_id": "b" * 32},
+    )
+    assert session.status_code == 200, session.text
+    url = f"/studio/import-queue/items/item-one/uploads/{'b' * 32}/chunks"
+    first = b"abcd"
+    accepted = desktop_client.put(
+        url, content=first,
+        headers={"content-range": "bytes 0-3/8",
+                 "x-chunk-sha256": hashlib.sha256(first).hexdigest()},
+    )
+    assert accepted.status_code == 200, accepted.text
+    different = b"wxyz"
+    conflict = desktop_client.put(
+        url, content=different,
+        headers={"content-range": "bytes 0-3/8",
+                 "x-chunk-sha256": hashlib.sha256(different).hexdigest()},
+    )
+    assert conflict.status_code == 409

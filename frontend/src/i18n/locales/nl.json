@@ -3433,5 +3433,13 @@
   "studio.launcher.output_language_source": "Bron volgen",
   "studio.launcher.output_language_platform_zh": "Chinees (platform)",
   "studio.launcher.output_language_mixed": "Bron / Chinees",
-  "studio.workbench.silence_trim_stale": "Scènes zijn gewijzigd tijdens het verwijderen van stiltes — je laatste bewerkingen zijn behouden. Voer indien nodig opnieuw uit."
+  "studio.workbench.silence_trim_stale": "Scènes zijn gewijzigd tijdens het verwijderen van stiltes — je laatste bewerkingen zijn behouden. Voer indien nodig opnieuw uit.",
+  "视频类型": "Videotype",
+  "选择最接近的类型，帮助分析器采用合适的信号权重。": "Kies het meest passende type zodat de analyser geschikte signaalgewichten gebruikt.",
+  "通用视频": "Algemene video",
+  "体育 / 足球": "Sport / voetbal",
+  "播客": "Podcast",
+  "访谈": "Interview",
+  "旅行 / Vlog": "Reizen / vlog",
+  "教育 / 教程": "Onderwijs / tutorial"
 }

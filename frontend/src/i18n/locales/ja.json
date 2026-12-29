@@ -3433,5 +3433,13 @@
   "studio.launcher.output_language_source": "元動画に合わせる",
   "studio.launcher.output_language_platform_zh": "中国語（プラットフォーム既定）",
   "studio.launcher.output_language_mixed": "元動画 / 中国語",
-  "studio.workbench.silence_trim_stale": "無音カット処理中にクリップが編集されたため、最新の編集を保持しました。必要であれば再度実行してください。"
+  "studio.workbench.silence_trim_stale": "無音カット処理中にクリップが編集されたため、最新の編集を保持しました。必要であれば再度実行してください。",
+  "视频类型": "動画の種類",
+  "选择最接近的类型，帮助分析器采用合适的信号权重。": "分析器が適切なシグナルの重み付けを使えるよう、最も近い種類を選択してください。",
+  "通用视频": "一般動画",
+  "体育 / 足球": "スポーツ / サッカー",
+  "播客": "ポッドキャスト",
+  "访谈": "インタビュー",
+  "旅行 / Vlog": "旅行 / Vlog",
+  "教育 / 教程": "教育 / チュートリアル"
 }

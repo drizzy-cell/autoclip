@@ -3433,5 +3433,13 @@
   "studio.launcher.output_language_source": "Ikuti sumber",
   "studio.launcher.output_language_platform_zh": "Mandarin (platform)",
   "studio.launcher.output_language_mixed": "Sumber / Mandarin",
-  "studio.workbench.silence_trim_stale": "Adegan berubah saat memangkas jeda — editan terbaru Anda tetap disimpan. Jalankan lagi jika diperlukan."
+  "studio.workbench.silence_trim_stale": "Adegan berubah saat memangkas jeda — editan terbaru Anda tetap disimpan. Jalankan lagi jika diperlukan.",
+  "视频类型": "Jenis video",
+  "选择最接近的类型，帮助分析器采用合适的信号权重。": "Pilih jenis yang paling sesuai agar penganalisis menggunakan bobot sinyal yang tepat.",
+  "通用视频": "Video umum",
+  "体育 / 足球": "Olahraga / sepak bola",
+  "播客": "Podcast",
+  "访谈": "Wawancara",
+  "旅行 / Vlog": "Perjalanan / vlog",
+  "教育 / 教程": "Pendidikan / tutorial"
 }

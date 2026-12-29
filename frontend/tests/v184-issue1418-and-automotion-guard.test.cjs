@@ -98,6 +98,7 @@ test('#1418: EditorStage shows stale export banner + 1-click re-render CTA when 
       '../api': {
         studioApi: {
           video: (pid, jid) => `/video/${pid}/${jid}`,
+          mediaAccessUrl: async url => url,
           source: pid => `/source/${pid}`,
           compatibleSource: (pid, ver) => `/compat/${pid}/${ver}`,
         },

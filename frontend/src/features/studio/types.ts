@@ -266,6 +266,7 @@ export interface SourceWindow { start: number; end: number }
 
 export interface ImportOptions {
   auto_start?: boolean
+  media_category?: 'general' | 'podcast' | 'interview' | 'gaming' | 'sports' | 'music' | 'travel' | 'education'
   platforms?: string[]
   goal: 'auto' | Goal; language: Language; subtitle_mode?: SubtitleMode; target_languages?: Language[]; ui_locale?: string; aspect: Draft['aspect'] | null
   duration: number | null; instruction: string
@@ -295,5 +296,5 @@ export interface ImportPlan {
   goal_preferences?: Partial<Record<Goal, ImportPlan['preferences']>>
   overrides: ImportOptions
 }
-export const defaultImportOptions: ImportOptions = {goal:'auto', language:'source', subtitle_mode:'single', aspect:null, duration:null, instruction:'', portrait_style:'auto'}
+export const defaultImportOptions: ImportOptions = {media_category:'general', goal:'auto', language:'source', subtitle_mode:'single', aspect:null, duration:null, instruction:'', portrait_style:'auto'}
 export const goalLabels = {auto:'AI 自动匹配', content:'内容切片', highlight:'精彩高光', promo:'推广成片'} as const

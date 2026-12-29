@@ -7,11 +7,11 @@ import uuid
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
-from backend.services.studio import import_queue
+from backend.services.studio import import_queue, resumable_import_uploads
 from backend.services.studio.models import ImportOptions
 
 router = APIRouter()
@@ -41,6 +41,13 @@ class DurableQueueBatchInput(BaseModel):
     features: dict[str, object] = Field(default_factory=dict)
     items: list[DurableQueueItemInput] = Field(min_length=1)
     start_immediately: bool = False
+
+
+class ResumableUploadInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    size: int = Field(gt=0, le=50 * 1024**3)
+    extension: str = Field(min_length=2, max_length=10)
+    upload_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
 
 
 class DurableQueuePatch(BaseModel):
@@ -188,6 +195,54 @@ async def upload_import_queue_source(
         await video.close()
         if subtitle is not None:
             await subtitle.close()
+
+
+@router.post("/import-queue/items/{item_id}/uploads")
+def create_resumable_import_upload(item_id: str, body: ResumableUploadInput):
+    item = _queue_call(import_queue.get_item, item_id)
+    return _queue_call(
+        resumable_import_uploads.create,
+        item_id,
+        batch_id=item["batch_id"],
+        size=body.size,
+        extension=body.extension.lower(),
+        upload_id=body.upload_id,
+    )
+
+
+@router.get("/import-queue/items/{item_id}/uploads/{upload_id}")
+def get_resumable_import_upload(item_id: str, upload_id: str):
+    return _queue_call(resumable_import_uploads.status, item_id, upload_id)
+
+
+@router.put("/import-queue/items/{item_id}/uploads/{upload_id}/chunks")
+async def put_resumable_import_upload_chunk(
+    item_id: str,
+    upload_id: str,
+    request: Request,
+):
+    content_range = request.headers.get("content-range", "")
+    match = __import__("re").fullmatch(r"bytes (\d+)-(\d+)/(\d+)", content_range)
+    if not match:
+        raise HTTPException(422, "A valid Content-Range header is required")
+    payload = await request.body()
+    if len(payload) > resumable_import_uploads.CHUNK_SIZE:
+        raise HTTPException(413, "Upload chunk exceeds the configured chunk size")
+    return _queue_call(
+        resumable_import_uploads.put_chunk,
+        item_id,
+        upload_id,
+        start=int(match.group(1)),
+        end=int(match.group(2)),
+        total=int(match.group(3)),
+        payload=payload,
+        sha256=request.headers.get("x-chunk-sha256", ""),
+    )
+
+
+@router.post("/import-queue/items/{item_id}/uploads/{upload_id}/finalize")
+def finalize_resumable_import_upload(item_id: str, upload_id: str):
+    return _queue_call(resumable_import_uploads.finalize, item_id, upload_id)
 
 
 @router.patch("/import-queue/items/{item_id}")

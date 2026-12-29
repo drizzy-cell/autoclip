@@ -94,6 +94,46 @@ export default function EditorStage({
   onShot,
 }: EditorStageProps) {
   const [draggingCrop, setDraggingCrop] = useState(false)
+  const [sourceMediaUrl, setSourceMediaUrl] = useState('')
+  const [exportMediaUrl, setExportMediaUrl] = useState('')
+  const sourceGrantRefreshAttempted = useRef(false)
+  const exportGrantRefreshAttempted = useRef(false)
+
+  const rawSourceUrl = sourcePreview.status === 'completed' && sourcePreview.version
+    ? studioApi.compatibleSource(projectId, sourcePreview.version)
+    : studioApi.source(projectId)
+  const rawExportUrl = previewJob ? studioApi.video(projectId, previewJob.job_id) : ''
+
+  useEffect(() => {
+    let active = true
+    setSourceMediaUrl('')
+    sourceGrantRefreshAttempted.current = false
+    void studioApi.mediaAccessUrl(rawSourceUrl).then(url => {
+      if (active) setSourceMediaUrl(url)
+    }).catch(() => {
+      // Never fall back to a raw URL: token-protected deployments would reject it.
+      if (active) {
+        setSourceMediaUrl('')
+        onSetPlaybackError(true)
+      }
+    })
+    return () => { active = false }
+  }, [rawSourceUrl, onSetPlaybackError])
+
+  useEffect(() => {
+    let active = true
+    setExportMediaUrl('')
+    exportGrantRefreshAttempted.current = false
+    if (!rawExportUrl) return () => { active = false }
+    void studioApi.mediaAccessUrl(rawExportUrl).then(url => {
+      if (active) setExportMediaUrl(url)
+    }).catch(() => {
+      // Keep the preview unavailable rather than exposing an unauthenticated URL.
+      if (active) setExportMediaUrl('')
+      if (active && previewJob) onSetFailedExportPreview(previewJob.job_id)
+    })
+    return () => { active = false }
+  }, [rawExportUrl])
   const dragCleanupRef = useRef<(() => void) | null>(null)
 
   // Ensure any active pointer drag listeners are always removed on unmount.
@@ -247,7 +287,7 @@ export default function EditorStage({
               playsInline
               aria-label={t('播放成片')}
               poster={exportPoster(projectId, previewJob)}
-              src={studioApi.video(projectId, previewJob.job_id)}
+              src={exportMediaUrl || undefined}
               style={{ objectFit: 'contain' }}
               onClick={onToggleExportPlay}
               onLoadedMetadata={event => {
@@ -263,7 +303,14 @@ export default function EditorStage({
               onPlay={event => onSyncExportPlayback(event.currentTarget)}
               onPause={event => onSyncExportPlayback(event.currentTarget)}
               onEnded={event => onSyncExportPlayback(event.currentTarget)}
-              onError={() => onSetFailedExportPreview(previewJob.job_id)}
+              onError={() => {
+                onSetFailedExportPreview(previewJob.job_id)
+                // Refresh an expired five-minute grant once, then let the normal error UI remain.
+                if (!exportGrantRefreshAttempted.current) {
+                  exportGrantRefreshAttempted.current = true
+                  void studioApi.mediaAccessUrl(rawExportUrl).then(setExportMediaUrl).catch(() => undefined)
+                }
+              }}
               onLoadedData={() => onSetFailedExportPreview(undefined)}
             />
           </div>
@@ -290,13 +337,17 @@ export default function EditorStage({
               onWaiting={onPreviewStall}
               onStalled={onPreviewStall}
               onPlaying={onClearPreviewStall}
-              onError={() => { onSetPlaybackError(true); onClearPreviewStall() }}
+              onError={() => {
+                onSetPlaybackError(true)
+                onClearPreviewStall()
+                // A grant may expire while Safari is seeking. Refresh once on media failure.
+                if (!sourceGrantRefreshAttempted.current) {
+                  sourceGrantRefreshAttempted.current = true
+                  void studioApi.mediaAccessUrl(rawSourceUrl).then(setSourceMediaUrl).catch(() => undefined)
+                }
+              }}
               onLoadedData={() => onSetPlaybackError(false)}
-              src={
-                sourcePreview.status === 'completed' && sourcePreview.version
-                  ? studioApi.compatibleSource(projectId, sourcePreview.version)
-                  : studioApi.source(projectId)
-              }
+              src={sourceMediaUrl || undefined}
               style={{
                 objectFit: draft.layout !== 'crop' || shotMode === 'fit' ? 'contain' : 'cover',
                 objectPosition: `${currentCropX * 100}% 50%`,

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Btn, Icon, fmtDuration } from '../../ui'
@@ -25,6 +25,23 @@ export default function StudioPublishPreview({ projectId, job, draft, variant, a
   const [editedPost, setEditedPost] = useState<typeof job.post>()
   const [coverStamp, setCoverStamp] = useState(0)
   const [downloading, setDownloading] = useState(false)
+  const [videoMediaUrl, setVideoMediaUrl] = useState('')
+  const previewGrantRefreshAttempted = useRef(false)
+  useEffect(() => {
+    let active = true
+    setVideoMediaUrl('')
+    previewGrantRefreshAttempted.current = false
+    void studioApi.mediaAccessUrl(studioApi.video(projectId, job.job_id)).then(url => {
+      if (active) setVideoMediaUrl(url)
+    }).catch(() => {
+      // A raw media URL cannot authenticate in token-protected deployments.
+      if (active) {
+        setVideoMediaUrl('')
+        acToast.error({ key: 'composer-preview-auth', content: t('下载失败，请稍后重试') })
+      }
+    })
+    return () => { active = false }
+  }, [projectId, job.job_id, t])
   const [domesticBusy, setDomesticBusy] = useState<string | null>(null)
   const savedVideoPathRef = useRef<{ jobId: string; path: string } | null>(null)
   const coverChanged = useCallback(() => { setCoverStamp(Date.now()); onRefresh() }, [onRefresh])
@@ -59,12 +76,9 @@ export default function StudioPublishPreview({ projectId, job, draft, variant, a
         acToast.success({ key: 'composer-dl', content: t('已保存到下载文件夹') })
       } else {
         studioDownloadRequested(projectId, job.job_id, { ...analytics, artifact_type: 'video' })
-        const link = document.createElement('a')
-        link.href = studioApi.video(projectId, job.job_id, true)
-        link.download = ''
-        document.body.appendChild(link)
-        link.click()
-        link.remove()
+        // Open the download target before awaiting the grant request; Safari
+        // can block synthetic anchor clicks after user activation has expired.
+        await studioApi.downloadMedia(studioApi.video(projectId, job.job_id, true))
         markOutputTaken(projectId)
       }
     } catch {
@@ -97,14 +111,9 @@ export default function StudioPublishPreview({ projectId, job, draft, variant, a
           return saved
         },
         revealVideo: revealInFolder,
-        downloadInBrowser: () => {
+        downloadInBrowser: async () => {
           studioDownloadRequested(projectId, job.job_id, { ...analytics, strategy_id: strategyId, artifact_type: 'video' })
-          const link = document.createElement('a')
-          link.href = studioApi.video(projectId, job.job_id, true)
-          link.download = ''
-          document.body.appendChild(link)
-          link.click()
-          link.remove()
+          await studioApi.downloadMedia(studioApi.video(projectId, job.job_id, true))
         },
         openCreatorPage: async (url) => {
           const { openExternalLink } = await import('../../utils/externalLinks')
@@ -164,7 +173,18 @@ export default function StudioPublishPreview({ projectId, job, draft, variant, a
               playsInline
               preload="metadata"
               poster={poster}
-              src={studioApi.video(projectId, job.job_id)}
+              src={videoMediaUrl || undefined}
+              onError={() => {
+                // Safari can issue a new range request after the original grant expires.
+                if (!previewGrantRefreshAttempted.current) {
+                  previewGrantRefreshAttempted.current = true
+                  void studioApi.mediaAccessUrl(studioApi.video(projectId, job.job_id))
+                    .then(setVideoMediaUrl)
+                    .catch(() => acToast.error({ key: 'composer-preview-auth', content: t('下载失败，请稍后重试') }))
+                } else {
+                  acToast.error({ key: 'composer-preview-auth', content: t('下载失败，请稍后重试') })
+                }
+              }}
               aria-label={t('播放成片')}
             />
             <span className="studio-composer-video-badge" aria-hidden="true">
