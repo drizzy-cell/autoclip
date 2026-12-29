@@ -112,10 +112,13 @@ export default function EditorStage({
       if (active) setSourceMediaUrl(url)
     }).catch(() => {
       // Never fall back to a raw URL: token-protected deployments would reject it.
-      if (active) setSourceMediaUrl('')
+      if (active) {
+        setSourceMediaUrl('')
+        onSetPlaybackError(true)
+      }
     })
     return () => { active = false }
-  }, [rawSourceUrl])
+  }, [rawSourceUrl, onSetPlaybackError])
 
   useEffect(() => {
     let active = true
