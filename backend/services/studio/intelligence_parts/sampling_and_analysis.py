@@ -295,6 +295,12 @@ def analyze(video: Path, prefs: Preferences, on_stage=None, instruction="", *, g
         response = intel.vision_call_at('scan', [{'type': 'text', 'text': prompt}] + intel.sample(video, times, Path(tmp)))
     touch_clip_job_progress()
     events, selection = intel.select_highlights(response.get('events', []), duration, limit=12 if gameplay else 6, max_duration=prefs.duration)
+    # Combine the visual model's semantic judgment with bounded local media signals.
+    # Local extraction is advisory and falls back to semantic ranking if a stream is unreadable.
+    if on_stage:
+        on_stage('结合声音、画面运动与场景变化排序')
+    from backend.services.studio.multimodal_evidence import rank_candidates
+    events, selection = rank_candidates(video, events, selection, category.key)
     # Refine the strongest candidate with a denser second pass; preserve exact source timestamps.
     best = events[0]
     start, end = max(win_start, best.start - 2), min(win_end - .1, best.end + 2)
