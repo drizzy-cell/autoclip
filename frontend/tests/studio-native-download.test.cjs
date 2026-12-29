@@ -49,17 +49,17 @@ function link({ desktop = true, save } = {}) {
     },
   },
   '../../ui': { Icon: { ChevronDown: () => ({}) } },
-  './api': { studioApi:{video:()=>'/immutable.mp4?download=true'} },
+  './api': { studioApi:{video:()=>'/immutable.mp4?download=true',mediaAccessUrl:async url=>{calls.push(['grant',url]);return '/granted.mp4'}} },
   './nativeDownload': { isDesktopDownload:()=>desktop,saveStudioExport:save|| (async()=>''), revealInFolder: async p => calls.push(['reveal', p]) },
   './overrides': { markOutputTaken() {} },
  }
  const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText
- runInSandbox(code,{exports,require:id=>{assert.ok(mocks[id],id);return mocks[id]}})
+ runInSandbox(code,{exports,require:id=>{assert.ok(mocks[id],id);return mocks[id]},document:{createElement:()=>({click:()=>calls.push('click'),remove:()=>{}}),body:{appendChild:()=>{}}}})
  return {props:exports.default({projectId:'p',jobId:'j'}),calls,refs}
 }
 test('browser link keeps its download navigation; desktop blocks duplicate clicks while saving',async()=>{
  const web=link({desktop:false});let prevented=0;const event={preventDefault:()=>prevented++}
- await web.props.onClick(event);assert.equal(prevented,0);assert.equal(web.props.href,'/immutable.mp4?download=true');assert.equal(web.props.download,true)
+ await web.props.onClick(event);assert.equal(prevented,1);assert.equal(web.props.href,'/immutable.mp4?download=true');assert.equal(web.props.download,true);assert.deepEqual(web.calls,['intent',['grant','/immutable.mp4?download=true'],'click'])
  let finish;let saves=0;const app=link({save:()=>{saves++;return new Promise(resolve=>finish=resolve)}})
  const pending=app.props.onClick(event);await app.props.onClick(event);assert.equal(saves,1);assert.equal(prevented,2);assert.deepEqual(app.calls,['intent'])
  finish();await pending;assert.deepEqual(app.calls,['intent','success'])
