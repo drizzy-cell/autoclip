@@ -26,9 +26,11 @@ export default function StudioPublishPreview({ projectId, job, draft, variant, a
   const [coverStamp, setCoverStamp] = useState(0)
   const [downloading, setDownloading] = useState(false)
   const [videoMediaUrl, setVideoMediaUrl] = useState('')
+  const previewGrantRefreshAttempted = useRef(false)
   useEffect(() => {
     let active = true
     setVideoMediaUrl('')
+    previewGrantRefreshAttempted.current = false
     void studioApi.mediaAccessUrl(studioApi.video(projectId, job.job_id)).then(url => {
       if (active) setVideoMediaUrl(url)
     }).catch(() => {
@@ -180,6 +182,15 @@ export default function StudioPublishPreview({ projectId, job, draft, variant, a
               preload="metadata"
               poster={poster}
               src={videoMediaUrl || undefined}
+              onError={() => {
+                // Safari can issue a new range request after the original grant expires.
+                if (!previewGrantRefreshAttempted.current) {
+                  previewGrantRefreshAttempted.current = true
+                  void studioApi.mediaAccessUrl(studioApi.video(projectId, job.job_id))
+                    .then(setVideoMediaUrl)
+                    .catch(() => acToast.error({ key: 'composer-preview-auth', content: t('视频预览暂时无法加载，请刷新后重试') }))
+                }
+              }}
               aria-label={t('播放成片')}
             />
             <span className="studio-composer-video-badge" aria-hidden="true">
