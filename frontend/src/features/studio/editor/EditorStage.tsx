@@ -108,7 +108,8 @@ export default function EditorStage({
     void studioApi.mediaAccessUrl(rawSourceUrl).then(url => {
       if (active) setSourceMediaUrl(url)
     }).catch(() => {
-      if (active) setSourceMediaUrl(rawSourceUrl)
+      // Never fall back to a raw URL: token-protected deployments would reject it.
+      if (active) setSourceMediaUrl('')
     })
     return () => { active = false }
   }, [rawSourceUrl])
@@ -120,7 +121,9 @@ export default function EditorStage({
     void studioApi.mediaAccessUrl(rawExportUrl).then(url => {
       if (active) setExportMediaUrl(url)
     }).catch(() => {
-      if (active) setExportMediaUrl(rawExportUrl)
+      // Keep the preview unavailable rather than exposing an unauthenticated URL.
+      if (active) setExportMediaUrl('')
+      if (active && previewJob) onSetFailedExportPreview(previewJob.job_id)
     })
     return () => { active = false }
   }, [rawExportUrl])
