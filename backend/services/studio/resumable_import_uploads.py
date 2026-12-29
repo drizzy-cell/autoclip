@@ -77,8 +77,6 @@ def create(item_id: str, *, batch_id: str, size: int, extension: str, upload_id:
     item = import_queue.get_item(item_id)
     if item["batch_id"] != batch_id:
         raise import_queue.QueueConflict("queue item belongs to a different batch")
-    if item["status"] not in import_queue._UPLOADABLE:
-        raise import_queue.QueueConflict("queue item is no longer uploadable")
     if extension != item["extension"] or extension not in import_queue._VIDEO_EXTENSIONS:
         raise import_queue.QueueInvalid("upload extension does not match queue item")
     if not isinstance(size, int) or size <= 0 or size > MAX_UPLOAD_SIZE:
@@ -98,6 +96,8 @@ def create(item_id: str, *, batch_id: str, size: int, extension: str, upload_id:
                 "chunk_count": (current["size"] + CHUNK_SIZE - 1) // CHUNK_SIZE,
                 "expires_at": current["expires_at"],
             }
+        if item["status"] not in import_queue._UPLOADABLE:
+            raise import_queue.QueueConflict("queue item is no longer uploadable")
         directory = import_queue.item_directory(item_id)
         if import_queue.shutil.disk_usage(directory).free < size + DISK_RESERVE:
             raise import_queue.QueueUnavailable("insufficient disk space for resumable upload")
@@ -190,10 +190,20 @@ def finalize(item_id: str, upload_id: str) -> dict:
                 os.fsync(target.fileno())
             if written != size:
                 raise import_queue.QueueCorrupt("assembled upload size is invalid")
-            item = import_queue.commit_source(
-                item_id, temporary, state["extension"], written, digest.hexdigest(),
-                expected_batch_id=state["batch_id"],
-            )
+            final_digest = digest.hexdigest()
+            current = import_queue.get_item(item_id)
+            if (
+                current["batch_id"] == state["batch_id"]
+                and current.get("source_size") == written
+                and current.get("source_sha256") == final_digest
+                and current.get("source_rel")
+            ):
+                item = current
+            else:
+                item = import_queue.commit_source(
+                    item_id, temporary, state["extension"], written, final_digest,
+                    expected_batch_id=state["batch_id"],
+                )
         finally:
             temporary.unlink(missing_ok=True)
         import_queue.shutil.rmtree(session_dir, ignore_errors=True)
