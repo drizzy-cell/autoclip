@@ -1,6 +1,8 @@
 """Studio project workspace, media previews, plan/retry, and output-variant cover/kit routes."""
 
 from typing import Any, Literal, Optional
+import os
+import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse, Response
@@ -24,6 +26,34 @@ from backend.services.studio.models import (
 
 router = APIRouter()
 
+
+
+class MediaAccessGrantRequest(BaseModel):
+    """Request a temporary native-browser URL for one Studio media resource."""
+
+    model_config = ConfigDict(extra="forbid")
+    path: str = Field(min_length=1, max_length=500)
+    ttl_seconds: int = Field(default=120, ge=1, le=300)
+
+
+@router.post("/media-access-grants")
+def create_media_access_grant(body: MediaAccessGrantRequest):
+    """Issue a short-lived read-only grant for an explicitly allowlisted media route."""
+    from backend.core.api_auth import create_media_grant
+
+    allowed = (
+        r"^/api/v1/studio/[a-f0-9-]{36}/source$",
+        r"^/api/v1/studio/[a-f0-9-]{36}/source-preview/video$",
+        r"^/api/v1/studio/[a-f0-9-]{36}/exports/[A-Za-z0-9_-]{1,100}/video$",
+        r"^/api/v1/studio/[a-f0-9-]{36}/drafts/[A-Za-z0-9_-]{1,100}/clean-video$",
+    )
+    if not any(re.fullmatch(pattern, body.path) for pattern in allowed):
+        raise HTTPException(422, "该媒体路径不允许使用临时访问授权")
+    secret = (os.getenv("AUTOCLIP_API_TOKEN") or "").strip()
+    if not secret:
+        raise HTTPException(503, "未配置 API 访问令牌，无法签发临时媒体授权")
+    grant = create_media_grant(body.path, secret, ttl_seconds=body.ttl_seconds)
+    return {"url": f"{body.path}?media_grant={grant}", "expires_in": body.ttl_seconds}
 
 def _studio():
     from backend.api.v1 import studio
