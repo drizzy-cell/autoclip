@@ -54,7 +54,7 @@ def _audio_energy(video: Path, start: float, end: float) -> float:
 def _visual_activity(video: Path, start: float, end: float) -> tuple[float, float]:
     span = max(0.1, end - start)
     raw = _run([
-        "ffmpeg", "-v", "error", "-ss", str(start), "-i", str(video),
+        get_ffmpeg_path(), "-v", "error", "-ss", str(start), "-i", str(video),
         "-t", str(span), "-vf", "fps=1,scale=80:45:flags=area,format=gray",
         "-an", "-f", "rawvideo", "-pix_fmt", "gray", "pipe:1",
     ], timeout=min(45, max(10, span * 1.5)))
