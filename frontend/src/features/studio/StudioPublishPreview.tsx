@@ -189,6 +189,8 @@ export default function StudioPublishPreview({ projectId, job, draft, variant, a
                   void studioApi.mediaAccessUrl(studioApi.video(projectId, job.job_id))
                     .then(setVideoMediaUrl)
                     .catch(() => acToast.error({ key: 'composer-preview-auth', content: t('视频预览暂时无法加载，请刷新后重试') }))
+                } else {
+                  acToast.error({ key: 'composer-preview-auth', content: t('视频预览暂时无法加载，请刷新后重试') })
                 }
               }}
               aria-label={t('播放成片')}
