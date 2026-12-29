@@ -145,6 +145,8 @@ def put_chunk(item_id: str, upload_id: str, *, start: int, end: int, total: int,
             if existing != {"sha256": digest, "size": len(payload)}:
                 raise import_queue.QueueConflict("a different chunk already occupies this range")
             return {"accepted": True, "duplicate": True, "chunk_index": int(index)}
+        if import_queue.shutil.disk_usage(import_queue.item_directory(item_id)).free < len(payload) + DISK_RESERVE:
+            raise import_queue.QueueUnavailable("insufficient disk space for upload chunk")
         session_dir.mkdir(parents=True, exist_ok=True)
         target = session_dir / f"{index}.part"
         temporary = session_dir / f".{index}.{uuid.uuid4().hex}.tmp"
