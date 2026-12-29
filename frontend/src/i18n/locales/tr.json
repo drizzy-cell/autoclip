@@ -3433,5 +3433,13 @@
   "studio.launcher.output_language_source": "Kaynağı izle",
   "studio.launcher.output_language_platform_zh": "Çince (platform)",
   "studio.launcher.output_language_mixed": "Kaynak / Çince",
-  "studio.workbench.silence_trim_stale": "Sessizlik kırpılırken sahneler değişti — son düzenlemeleriniz korundu. Gerekirse yeniden çalıştırın."
+  "studio.workbench.silence_trim_stale": "Sessizlik kırpılırken sahneler değişti — son düzenlemeleriniz korundu. Gerekirse yeniden çalıştırın.",
+  "视频类型": "Video türü",
+  "选择最接近的类型，帮助分析器采用合适的信号权重。": "Analiz aracının uygun sinyal ağırlıklarını kullanması için en yakın türü seçin.",
+  "通用视频": "Genel video",
+  "体育 / 足球": "Spor / futbol",
+  "播客": "Podcast",
+  "访谈": "Röportaj",
+  "旅行 / Vlog": "Seyahat / vlog",
+  "教育 / 教程": "Eğitim / öğretici"
 }
