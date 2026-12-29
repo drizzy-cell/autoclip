@@ -508,7 +508,7 @@ def recommend(video: Path, options: ImportOptions):
                     effective_subtitle_mode = 'bilingual'
             except Exception:  # noqa: BLE001 - bilingual auto-detect is best-effort
                 pass
-    prefs = Preferences(goal=result.goal, language=options.language,
+    prefs = Preferences(media_category=options.media_category, goal=result.goal, language=options.language,
         subtitle_mode=effective_subtitle_mode,
         aspect=options.aspect or result.aspect, duration=options.duration or result.duration)
     suggested = list(dict.fromkeys(result.suggested_goals if result.suggested_goals is not None else (["highlight", "promo"] if mode == 'ai' and result.content_type == 'gameplay' else [result.goal])))
