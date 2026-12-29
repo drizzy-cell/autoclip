@@ -100,8 +100,6 @@ export const studioApi = {
     const created = await api.post<{
       upload_id: string; chunk_size: number; received_chunks: number[]; chunk_count: number
     }>(`/studio/import-queue/items/${encodeURIComponent(itemId)}/uploads`, {
-      batch_id: (await api.get<{ batches: Array<{ items: Array<{ id: string; batch_id?: string }> }> }>('/studio/import-queue'))
-        .batches.flatMap(batch => batch.items).find(item => item.id === itemId)?.batch_id,
       size: video.size,
       extension: (video.name.match(/\\.[^.]+$/)?.[0] || '').toLowerCase(),
       ...(uploadId ? { upload_id: uploadId } : {}),
