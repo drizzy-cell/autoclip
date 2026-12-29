@@ -108,7 +108,7 @@ export const studioApi = {
       upload_id: string; chunk_size: number; received_chunks: number[]; chunk_count: number
     }>(`/studio/import-queue/items/${encodeURIComponent(itemId)}/uploads`, {
       size: video.size,
-      extension: (video.name.match(/\\.[^.]+$/)?.[0] || '').toLowerCase(),
+      extension: (video.name.match(/\.[^.]+$/)?.[0] || '').toLowerCase(),
       ...(uploadId ? { upload_id: uploadId } : {}),
     }, { timeout: 0 })
     uploadId = created.upload_id
