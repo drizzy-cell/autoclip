@@ -91,7 +91,14 @@ export const studioApi = {
       throw new Error('Secure resumable upload storage is unavailable in this browser')
     }
     const key = `autoclip:resumable-upload:${itemId}`
-    const fingerprint = JSON.stringify({ name: video.name, size: video.size, lastModified: video.lastModified })
+    const sampleSize = 64 * 1024
+    const first = new Uint8Array(await video.slice(0, sampleSize).arrayBuffer())
+    const last = new Uint8Array(await video.slice(Math.max(0, video.size - sampleSize)).arrayBuffer())
+    const sample = new Uint8Array(first.length + last.length)
+    sample.set(first); sample.set(last, first.length)
+    const sampleDigest = await globalThis.crypto.subtle.digest('SHA-256', sample)
+    const sampleHash = Array.from(new Uint8Array(sampleDigest), value => value.toString(16).padStart(2, '0')).join('')
+    const fingerprint = JSON.stringify({ name: video.name, size: video.size, lastModified: video.lastModified, sampleHash })
     let uploadId = ''
     try {
       const saved = JSON.parse(localStorage.getItem(key) || 'null') as { fingerprint?: string; uploadId?: string } | null
