@@ -94,6 +94,36 @@ export default function EditorStage({
   onShot,
 }: EditorStageProps) {
   const [draggingCrop, setDraggingCrop] = useState(false)
+  const [sourceMediaUrl, setSourceMediaUrl] = useState('')
+  const [exportMediaUrl, setExportMediaUrl] = useState('')
+
+  const rawSourceUrl = sourcePreview.status === 'completed' && sourcePreview.version
+    ? studioApi.compatibleSource(projectId, sourcePreview.version)
+    : studioApi.source(projectId)
+  const rawExportUrl = previewJob ? studioApi.video(projectId, previewJob.job_id) : ''
+
+  useEffect(() => {
+    let active = true
+    setSourceMediaUrl('')
+    void studioApi.mediaAccessUrl(rawSourceUrl).then(url => {
+      if (active) setSourceMediaUrl(url)
+    }).catch(() => {
+      if (active) setSourceMediaUrl(rawSourceUrl)
+    })
+    return () => { active = false }
+  }, [rawSourceUrl])
+
+  useEffect(() => {
+    let active = true
+    setExportMediaUrl('')
+    if (!rawExportUrl) return () => { active = false }
+    void studioApi.mediaAccessUrl(rawExportUrl).then(url => {
+      if (active) setExportMediaUrl(url)
+    }).catch(() => {
+      if (active) setExportMediaUrl(rawExportUrl)
+    })
+    return () => { active = false }
+  }, [rawExportUrl])
   const dragCleanupRef = useRef<(() => void) | null>(null)
 
   // Ensure any active pointer drag listeners are always removed on unmount.
@@ -247,7 +277,7 @@ export default function EditorStage({
               playsInline
               aria-label={t('播放成片')}
               poster={exportPoster(projectId, previewJob)}
-              src={studioApi.video(projectId, previewJob.job_id)}
+              src={exportMediaUrl || undefined}
               style={{ objectFit: 'contain' }}
               onClick={onToggleExportPlay}
               onLoadedMetadata={event => {
@@ -292,11 +322,7 @@ export default function EditorStage({
               onPlaying={onClearPreviewStall}
               onError={() => { onSetPlaybackError(true); onClearPreviewStall() }}
               onLoadedData={() => onSetPlaybackError(false)}
-              src={
-                sourcePreview.status === 'completed' && sourcePreview.version
-                  ? studioApi.compatibleSource(projectId, sourcePreview.version)
-                  : studioApi.source(projectId)
-              }
+              src={sourceMediaUrl || undefined}
               style={{
                 objectFit: draft.layout !== 'crop' || shotMode === 'fit' ? 'contain' : 'cover',
                 objectPosition: `${currentCropX * 100}% 50%`,
