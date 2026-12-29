@@ -1030,7 +1030,6 @@ def test_resumable_upload_rejects_conflicting_duplicate_chunk(desktop_client, mo
 
     monkeypatch.setattr(uploads, "CHUNK_SIZE", 4)
     create(desktop_client)
-    batch_id = import_queue.get_item("item-one")["batch_id"]
     session = desktop_client.post(
         "/studio/import-queue/items/item-one/uploads",
         json={"size": 8, "extension": ".mp4", "upload_id": "b" * 32},
