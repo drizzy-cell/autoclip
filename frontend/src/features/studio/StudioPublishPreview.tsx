@@ -37,7 +37,7 @@ export default function StudioPublishPreview({ projectId, job, draft, variant, a
       // A raw media URL cannot authenticate in token-protected deployments.
       if (active) {
         setVideoMediaUrl('')
-        acToast.error({ key: 'composer-preview-auth', content: t('视频预览暂时无法加载，请刷新后重试') })
+        acToast.error({ key: 'composer-preview-auth', content: t('下载失败，请稍后重试') })
       }
     })
     return () => { active = false }
@@ -188,9 +188,9 @@ export default function StudioPublishPreview({ projectId, job, draft, variant, a
                   previewGrantRefreshAttempted.current = true
                   void studioApi.mediaAccessUrl(studioApi.video(projectId, job.job_id))
                     .then(setVideoMediaUrl)
-                    .catch(() => acToast.error({ key: 'composer-preview-auth', content: t('视频预览暂时无法加载，请刷新后重试') }))
+                    .catch(() => acToast.error({ key: 'composer-preview-auth', content: t('下载失败，请稍后重试') }))
                 } else {
-                  acToast.error({ key: 'composer-preview-auth', content: t('视频预览暂时无法加载，请刷新后重试') })
+                  acToast.error({ key: 'composer-preview-auth', content: t('下载失败，请稍后重试') })
                 }
               }}
               aria-label={t('播放成片')}
