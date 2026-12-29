@@ -41,7 +41,7 @@ export default function StudioPublishPreview({ projectId, job, draft, variant, a
       }
     })
     return () => { active = false }
-  }, [projectId, job.job_id])
+  }, [projectId, job.job_id, t])
   const [domesticBusy, setDomesticBusy] = useState<string | null>(null)
   const savedVideoPathRef = useRef<{ jobId: string; path: string } | null>(null)
   const coverChanged = useCallback(() => { setCoverStamp(Date.now()); onRefresh() }, [onRefresh])
