@@ -74,6 +74,11 @@ export default function ImportPreferences({value, onChange, hideGoal=false, bili
       ? t('automotion.mode.hint_off')
       : t('automotion.mode.hint_top1')
   return <div className="ac-rows studio-preferences">
+    <Row label={t('视频类型')} hint={t('选择最接近的类型，帮助分析器采用合适的信号权重。')}>
+      <Select aria-label={t('视频类型')} size="small" style={{width:180}} value={value.media_category || 'general'} options={[
+        {value:'general',label:t('通用视频')},{value:'sports',label:t('体育 / 足球')},{value:'podcast',label:t('播客')},{value:'interview',label:t('访谈')},{value:'gaming',label:t('游戏')},{value:'music',label:t('音乐')},{value:'travel',label:t('旅行 / Vlog')},{value:'education',label:t('教育 / 教程')},
+      ]} onChange={media_category=>patch({media_category:media_category as ImportOptions['media_category']})} />
+    </Row>
     {!hideGoal&&<Row label={t("制作方式")}>
       <Select aria-label={t("制作方式")} size="small" style={{width:180}} value={value.goal} options={Object.entries(goalLabels).map(([key,label])=>({value:key,label:t(label)}))} onChange={goal=>patch({goal:goal as ImportOptions['goal']})} />
     </Row>}
