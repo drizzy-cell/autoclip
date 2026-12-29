@@ -103,3 +103,17 @@ def test_media_grant_route_rejects_unlisted_resource(monkeypatch):
             )
         )
     assert exc.value.status_code == 422
+
+
+def test_media_grant_rejects_non_canonical_base64_and_extra_segments():
+    secret = "test-secret-with-enough-entropy"
+    path = "/api/v1/studio/12345678-1234-1234-1234-123456789abc/source"
+    grant = api_auth.create_media_grant(path, secret, ttl_seconds=60)
+    encoded, signature = grant.split(".", 1)
+
+    assert not api_auth._valid_media_grant(
+        _scope(path, encoded + "." + signature + "!"), path, secret
+    )
+    assert not api_auth._valid_media_grant(
+        _scope(path, grant + ".extra"), path, secret
+    )
