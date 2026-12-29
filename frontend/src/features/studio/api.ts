@@ -104,7 +104,7 @@ export const studioApi = {
       const saved = JSON.parse(localStorage.getItem(key) || 'null') as { fingerprint?: string; uploadId?: string } | null
       if (saved?.fingerprint === fingerprint && /^[a-f0-9]{32}$/.test(saved.uploadId || '')) uploadId = saved.uploadId!
     } catch { /* Ignore stale or malformed local session hints. */ }
-    const created = await api.post<{
+    const created = await api.post<unknown, {
       upload_id: string; chunk_size: number; received_chunks: number[]; chunk_count: number
     }>(`/studio/import-queue/items/${encodeURIComponent(itemId)}/uploads`, {
       size: video.size,
@@ -117,7 +117,7 @@ export const studioApi = {
     // resume after the tab is closed.
     try { localStorage.setItem(key, JSON.stringify({ fingerprint, uploadId })) } catch { /* Best-effort resume hint. */ }
     const sessionPath = `/studio/import-queue/items/${encodeURIComponent(itemId)}/uploads/${uploadId}`
-    const session = await api.get<{ chunk_size: number; received_chunks: number[]; chunk_count: number }>(sessionPath)
+    const session = await api.get<unknown, { chunk_size: number; received_chunks: number[]; chunk_count: number }>(sessionPath)
     const chunkSize = session.chunk_size
     if (!Number.isSafeInteger(chunkSize) || chunkSize <= 0) throw new Error('Server returned an invalid upload chunk size')
     const received = new Set(session.received_chunks)
@@ -142,7 +142,7 @@ export const studioApi = {
       completedBytes += blob.size
       onProgress?.(Math.min(1, completedBytes / video.size))
     }
-    const result = await api.post<{ item: DurableQueueItem }>(`${sessionPath}/finalize`, undefined, { timeout: 0 })
+    const result = await api.post<unknown, { item: DurableQueueItem }>(`${sessionPath}/finalize`, undefined, { timeout: 0 })
     // Keep the completed source receipt until subtitle upload succeeds. If the
     // subtitle request fails, selecting the same source again safely retries
     // finalize (idempotent) and then retries the subtitle instead of creating
@@ -346,7 +346,7 @@ signal); every HTTP answer (even a 500) is seen. */
   video: (pid: string, jid: string, download = false) => `${api.defaults.baseURL}/studio/${pid}/exports/${jid}/video${download ? '?download=true' : ''}`,
   mediaAccessUrl: async (rawUrl: string): Promise<string> => {
     const target = new URL(rawUrl, window.location.origin)
-    const response = await api.post<{ url: string; expires_in: number }>('/studio/media-access-grants', {
+    const response = await api.post<unknown, { url: string; expires_in: number }>('/studio/media-access-grants', {
       path: target.pathname,
       ttl_seconds: 300,
     })
