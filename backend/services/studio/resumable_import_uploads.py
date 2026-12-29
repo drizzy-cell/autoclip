@@ -85,7 +85,13 @@ def create(item_id: str, *, batch_id: str, size: int, extension: str, upload_id:
             current = _load(metadata)
             if (current.get("batch_id"), current.get("size"), current.get("extension")) != (batch_id, size, extension):
                 raise import_queue.QueueConflict("upload session id was reused with different metadata")
-            return status(item_id, upload_id)
+            received = sorted(int(index) for index in current["chunks"])
+            return {
+                "upload_id": upload_id, "chunk_size": CHUNK_SIZE,
+                "size": current["size"], "received_chunks": received,
+                "chunk_count": (current["size"] + CHUNK_SIZE - 1) // CHUNK_SIZE,
+                "expires_at": current["expires_at"],
+            }
         directory = import_queue.item_directory(item_id)
         if import_queue.shutil.disk_usage(directory).free < size + DISK_RESERVE:
             raise import_queue.QueueUnavailable("insufficient disk space for resumable upload")
