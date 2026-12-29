@@ -96,6 +96,8 @@ export default function EditorStage({
   const [draggingCrop, setDraggingCrop] = useState(false)
   const [sourceMediaUrl, setSourceMediaUrl] = useState('')
   const [exportMediaUrl, setExportMediaUrl] = useState('')
+  const sourceGrantRefreshAttempted = useRef(false)
+  const exportGrantRefreshAttempted = useRef(false)
 
   const rawSourceUrl = sourcePreview.status === 'completed' && sourcePreview.version
     ? studioApi.compatibleSource(projectId, sourcePreview.version)
@@ -105,6 +107,7 @@ export default function EditorStage({
   useEffect(() => {
     let active = true
     setSourceMediaUrl('')
+    sourceGrantRefreshAttempted.current = false
     void studioApi.mediaAccessUrl(rawSourceUrl).then(url => {
       if (active) setSourceMediaUrl(url)
     }).catch(() => {
@@ -117,6 +120,7 @@ export default function EditorStage({
   useEffect(() => {
     let active = true
     setExportMediaUrl('')
+    exportGrantRefreshAttempted.current = false
     if (!rawExportUrl) return () => { active = false }
     void studioApi.mediaAccessUrl(rawExportUrl).then(url => {
       if (active) setExportMediaUrl(url)
@@ -296,7 +300,14 @@ export default function EditorStage({
               onPlay={event => onSyncExportPlayback(event.currentTarget)}
               onPause={event => onSyncExportPlayback(event.currentTarget)}
               onEnded={event => onSyncExportPlayback(event.currentTarget)}
-              onError={() => onSetFailedExportPreview(previewJob.job_id)}
+              onError={() => {
+                onSetFailedExportPreview(previewJob.job_id)
+                // Refresh an expired five-minute grant once, then let the normal error UI remain.
+                if (!exportGrantRefreshAttempted.current) {
+                  exportGrantRefreshAttempted.current = true
+                  void studioApi.mediaAccessUrl(rawExportUrl).then(setExportMediaUrl).catch(() => undefined)
+                }
+              }}
               onLoadedData={() => onSetFailedExportPreview(undefined)}
             />
           </div>
@@ -323,7 +334,15 @@ export default function EditorStage({
               onWaiting={onPreviewStall}
               onStalled={onPreviewStall}
               onPlaying={onClearPreviewStall}
-              onError={() => { onSetPlaybackError(true); onClearPreviewStall() }}
+              onError={() => {
+                onSetPlaybackError(true)
+                onClearPreviewStall()
+                // A grant may expire while Safari is seeking. Refresh once on media failure.
+                if (!sourceGrantRefreshAttempted.current) {
+                  sourceGrantRefreshAttempted.current = true
+                  void studioApi.mediaAccessUrl(rawSourceUrl).then(setSourceMediaUrl).catch(() => undefined)
+                }
+              }}
               onLoadedData={() => onSetPlaybackError(false)}
               src={sourceMediaUrl || undefined}
               style={{
