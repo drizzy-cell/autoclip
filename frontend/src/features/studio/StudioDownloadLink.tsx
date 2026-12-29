@@ -26,13 +26,17 @@ export default function StudioDownloadLink({ projectId, jobId, draftId, classNam
       studioDownloadRequested(projectId, jobId, variant)
       onSaved?.()
       event?.preventDefault()
-      const url = await studioApi.mediaAccessUrl(studioApi.video(projectId, jobId, true))
-      const a = document.createElement('a')
-      a.href = url
-      a.download = ''
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
+      try {
+        const url = await studioApi.mediaAccessUrl(studioApi.video(projectId, jobId, true))
+        const a = document.createElement('a')
+        a.href = url
+        a.download = ''
+        document.body.appendChild(a)
+        a.click()
+        a.remove()
+      } catch {
+        acToast.error(t('下载失败，请刷新页面后重试'))
+      }
       return
     }
     event?.preventDefault()
@@ -64,12 +68,16 @@ export default function StudioDownloadLink({ projectId, jobId, draftId, classNam
     if (!isDesktopDownload()) {
       markOutputTaken(projectId)
       const a = document.createElement('a')
-      a.href = await studioApi.mediaAccessUrl(browserUrl)
-      a.download = ''
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      onSaved?.()
+      try {
+        a.href = await studioApi.mediaAccessUrl(browserUrl)
+        a.download = ''
+        document.body.appendChild(a)
+        a.click()
+        a.remove()
+        onSaved?.()
+      } catch {
+        acToast.error(t('下载失败，请刷新页面后重试'))
+      }
       return
     }
     if (pending.current) return
